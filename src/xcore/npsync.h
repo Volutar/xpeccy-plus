@@ -13,6 +13,7 @@
 
 #include "../libxpeccy/npinput.h"
 #include "npcard.h"
+#include "npwire.h"
 
 // a session is on: input goes through the slots
 extern std::atomic<int> npOn;
@@ -163,9 +164,14 @@ struct npSyncState {
 	uint32_t headLen = 0;
 	xSessionClock clock;
 	int flash = 0, edge = 0, tape = 0;	// the tape's settings (NPT_*)
+	int speed = 100;			// ...its speed, 95 to 105
 	double frqMul = 0, turboStep = 0;
 	int fdcFast = 0;
 	std::string sig, hints;		// the machine: xm_signature() (its id first), xm_rom_hints()
+	uint64_t print = 0;		// ...its fields: np_sync_print()
+	int boot = 0;			// what a TR-DOS disk with no boot does: TDB_*
+	const uint8_t* bootFile = nullptr;	// ...and its boot file, Hobeta
+	uint32_t bootLen = 0;
 	const uint8_t* szx = nullptr;	// the snapshot, for the window to put in first
 	size_t szxLen = 0;
 	bool drift = false;		// sent for this side's sums gone apart: its own machine told against it
@@ -176,8 +182,13 @@ struct npSyncState {
 	npcManifest cardMap;		// ...NPC_CARD: its parts, which came before it as serial
 	uint32_t cardSerial = 0;
 	uint32_t cardParts = 0;		// ...NPC_BIG: its non-empty parts, 0 an image file over the limit
+	std::vector<npwExtra> extras;	// the named ones: npwExtra
 	size_t size = 0;		// the message's bytes
 };
+// what the running machine's checksum is made of (np_print), under the emulation's lock
+uint64_t np_sync_print();
+// the TR-DOS boot settings changed: a host's go to its session, a STATE to all
+void np_sync_boot();
 bool np_sync_state_read(const std::vector<uint8_t>& msg, npSyncState*);
 // a guest, before a STATE's machine goes in: the session's settings (the clock, the tape's,
 // the disks')
@@ -210,6 +221,8 @@ struct npOwnConf {
 	int speed = 100;		// the tape's
 	int fdcFast = 0;
 	int lba[2] = {0, 0};		// the IDE master's and slave's
+	int gsReset = 0;		// General Sound reset with the machine
+	int lock[3] = {};		// the lock switches: the SD card's, the divMMC's two
 };
 bool np_sync_own(npOwnConf*);
 // between the emulation's cycles (held): true while the machine must wait for records

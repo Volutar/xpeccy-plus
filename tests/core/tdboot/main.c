@@ -9,6 +9,11 @@
 //		read that lost data or the end of a #3D13 call; at the far cylinder; past what fits
 //	other	drive B, boot files that are none, an RZX being made and one playing
 //	menu	the machine held for the file menu, what is picked in it, a snapshot made meanwhile
+//	session	the host's kind and file on every side, the menu as the file; a snapshot from the middle of
+//		a boot's load goes on as the machine it was taken of, and has its checksum
+//	print	what the checksum is made of, on six machines: one number whatever the machine does
+//	drives	a netplay guest's drive and its cards' locks: the host's in a session, the user's own after,
+//		and in a state gone back to
 //	disk	every byte, mark, weak sector and bad CRC of the disk the same after
 //
 //	tdboot-bench ROMDIR TMPDIR
@@ -22,6 +27,10 @@
 #include "input/input.h"
 #include "filetypes/filetypes.h"
 #include "trdosboot.h"
+#include "npinput.h"
+#include "sdcard.h"
+#include "xstate.h"
+#include "filetypes/szx.h"
 
 #define MARK	40000		// where the programs POKE
 #define BOOT	77		// what the boot file does, the disk's own programs 1, 2...
@@ -863,6 +872,275 @@ static void same_disk(void) {
 	compDestroy(comp);
 }
 
+// ---- a session
+
+// the disk of one machine in another's drive, as a STATE brings it
+static void same_programs(Computer* comp) {
+	Floppy* flp = disk(comp);
+	add_file(flp, "one", 'B', 1);
+	add_file(flp, "two", 'B', 2);
+	run_frames(comp, 40);
+}
+
+static int host_boot(int kind, const unsigned char* data, int len) {
+	tdb_session_set(kind, data, len);
+	return ran(NULL, 2, "BB", TDB_OFF, 1);
+}
+
+// Taken at every so many instructions of a RUN's load, loaded into another machine and both run on
+static void midboot(const char* name, int secs, int whole) {
+	int shownAt = 0, asks = 0, sums = 1, marks = 1, tried = 0;
+	make_boot(secs, whole, BOOT);
+	for (int step = 0; step < 24; step++) {
+		Computer* comp = machine();
+		same_programs(comp);
+		tdb_kind = TDB_OFF;
+		at_dos(comp);
+		tdb_kind = TDB_FILE;
+		memWr(comp->mem, MARK, 0);
+		key(comp, "r");
+		if (!run_to(comp, "E", 0x18a4)) failures++;
+		for (int i = 0; i < 1 + step * 2000; i++) compExec(comp);
+		if (mark(comp)) {
+			compDestroy(comp);
+			break;
+		}
+		tried++;
+		npMach m, om;
+		memset(&m, 0, sizeof(m));
+		memset(&om, 0, sizeof(om));
+		szxBuf b;
+		memset(&b, 0, sizeof(b));
+		npRec hold = {NULL, 0, 0};
+		if (comp->dif->flp[0]->bootLeft) shownAt++;
+		if (comp->dif->bootAsk == TDB_ASK_BOOT) asks++;
+		if ((szx_build(comp, &b) != ERR_OK) || b.fail) failures++;
+		npr_hold(&hold, comp, &m);
+		Computer* other = machine();
+		same_programs(other);
+		if (loadSZX_buf(other, b.data, b.len) != ERR_OK) failures++;
+		szx_ext_media(other, 0, 1);
+		if (!np_hold_read(other, &om, hold.data, hold.len)) failures++;
+		if (np_checksum(comp, &m) != np_checksum(other, &om)) sums = 0;
+		wait_mark(comp);
+		wait_mark(other);
+		if ((mark(comp) != BOOT) || (mark(other) != BOOT)) marks = 0;
+		sb_free(&b);
+		npr_free(&hold);
+		compDestroy(comp);
+		compDestroy(other);
+	}
+	printf("  %s: %d snapshots, %d with the file shown, %d before it\n", name, tried, shownAt, asks);
+	check("  the sums alike", sums);
+	check("  both start it", marks);
+}
+
+static void session(void) {
+	printf("== session\n");
+	unsigned char file[17 + 256];
+	const unsigned char* data;
+	int len;
+	make_boot(1, 0, BOOT);
+	FILE* f = fopen(hob, "rb");
+	if (!f || (fread(file, 1, sizeof(file), f) != sizeof(file))) failures++;
+	if (f) fclose(f);
+	remove(hob);			// a side without the host's file
+	is("the host's file", host_boot(TDB_FILE, file, sizeof(file)), BOOT);
+	is("the host's Off", host_boot(TDB_OFF, file, sizeof(file)), 0);
+	is("the host's menu: the file", host_boot(TDB_MENU, file, sizeof(file)), BOOT);
+	is("a file that is none: the built-in boot", host_boot(TDB_FILE, file, 10), BUILTIN);
+	is("a kind that is none: the file", host_boot(77, file, sizeof(file)), BOOT);
+	make_boot(1, 0, BOOT);
+	tdb_kind = TDB_MENU;
+	tdb_session_set(TDB_FILE, NULL, 0);
+	check("the host's own settings, others than the session's", tdb_session_stale());
+	tdb_session_own();
+	int kind = tdb_session_get(&data, &len);
+	check("  taken", !tdb_session_stale() && (kind == TDB_MENU) && (len == sizeof(file)) && !memcmp(data, file, len));
+	tdb_session_set(TDB_FILE, NULL, 0);
+	midboot("a file on track 0", 7, 7);
+	midboot("a file past the image", 12, 12);
+	Computer* comp = machine();
+	unsigned long long p = np_print(comp);
+	same_programs(comp);
+	at_dos(comp);
+	int same = (np_print(comp) == p);
+	run_to(comp, "r", 0x18a4);
+	compExec(comp);
+	same = same && (np_print(comp) == p);
+	check("the fields' print, a boot or none", same);
+	compDestroy(comp);
+	make_boot(7, 7, BOOT);
+}
+
+// What the sum is made of (np_print): the same whatever the machine does. A wrong one refuses
+// two equal builds
+static void prints(void) {
+	static const struct {
+		const char* name;
+		const char* hw;
+		int mem, dif, chip, neogs;
+	} macs[] = {
+		{"48K, nothing fitted", "ZX48", MEM_48K, DIF_NONE, SND_NONE, 0},
+		{"Pentagon, TurboSound FM, NeoGS", "Pentagon", MEM_128K, DIF_BDI, SND_YM2203, 1},
+		{"+3", "Plus3", MEM_128K, DIF_P3DOS, SND_AY, 0},
+		{"TSConf", "TSConf", MEM_4M, DIF_BDI, SND_YM, 1},
+		{"Next", "ZXNext", MEM_2M, DIF_NONE, SND_AY, 0},
+		{"Next KS3", "ZXNextKS3", MEM_4M, DIF_NONE, SND_AY, 0},
+	};
+	static unsigned char data[300];
+	unsigned long long of[sizeof(macs) / sizeof(macs[0])];
+	printf("== print\n");
+	for (int m = 0; m < (int)(sizeof(macs) / sizeof(macs[0])); m++) {
+		Computer* comp = compCreate();
+		char name[80];
+		snprintf(name, sizeof(name), "%s: the core", macs[m].name);
+		if (!compSetHardware(comp, macs[m].hw)) {
+			check(name, 0);
+			compDestroy(comp);
+			continue;
+		}
+		memSetSize(comp->mem, macs[m].mem, MEM_64K);
+		difSetHW(comp->dif, macs[m].dif);
+		aymChip* chips[2] = {comp->ts->chipA, comp->ts->chipB};
+		for (int i = 0; i < 2; i++) chip_set_type(chips[i], macs[m].chip);
+		if (macs[m].neogs) {
+			comp->gs->enable = 1;
+			gs_set_model(comp->gs, GS_NEOGS);
+		}
+		compReset(comp, RES_DEFAULT);
+		const unsigned long long p = of[m] = np_print(comp);
+		const char* moved = NULL;	// the first state with another print
+		#define STATE(what) do {if (!moved && (np_print(comp) != p)) moved = what;} while (0)
+		for (int f = 0; f < 5; f++) {
+			comp->flgFRM = 0;
+			for (int i = 0; (i < 200000) && !comp->flgFRM; i++) compExec(comp);
+		}
+		STATE("after frames");
+		tapAddFile(comp->tape, "DATA", 3, sizeof(data), 0x8000, 0x8000, data, 1);
+		tapPlay(comp->tape);
+		STATE("a tape plays");
+		tapEject(comp->tape);
+		STATE("the tape out");
+		tapRec(comp->tape);
+		STATE("a tape recorded");
+		tapStop(comp->tape);
+		tapEject(comp->tape);
+		if (macs[m].dif != DIF_NONE) {
+			flp_insert(comp->dif->flp[0], NULL);
+			STATE("a disk in");
+			flp_eject(comp->dif->flp[0]);
+			STATE("the disk out");
+		}
+		if (macs[m].dif == DIF_P3DOS) {
+			// in a Format's step that takes the sectors: a record more, longer with each
+			FDC* fdc = comp->dif->fdc;
+			int id = 0;
+			do {
+				dif_plan_set(comp->dif, id);
+				fdc->pos = 3;
+				fdc->scnt = 9;
+			} while ((upd_format_ids(fdc) != 9) && (++id < 40));
+			check("+3: in a Format", id < 40);
+			STATE("a Format runs");
+		}
+		if (macs[m].neogs) {
+			comp->gs->dmaOn = 1;		// its DMA used: a record more
+			STATE("the NeoGS's DMA");
+		}
+		#undef STATE
+		snprintf(name, sizeof(name), "%s: one print%s%s", macs[m].name, moved ? ", another " : "", moved ? moved : "");
+		check(name, !moved);
+		for (int i = 0; i < m; i++)
+			if (of[i] == of[m]) check("  another machine's", 0);
+		compDestroy(comp);
+	}
+	Computer* comp = machine();
+	const unsigned long long p = np_print(comp);
+	difSetHW(comp->dif, DIF_P3DOS);
+	check("another disk interface, another print", np_print(comp) != p);
+	compDestroy(comp);
+}
+
+// A netplay guest's drive: the host's while its disk is in, the user's own back after
+static void drives(void) {
+	const int host = FLP_80 | FLP_DS;
+	Floppy* flp = flp_spare();
+	Floppy* disk = flp_spare();
+	printf("== drives\n");
+	flp_set_kind(flp, FLP_RO);
+	flp_own_keep(flp);
+	flp_set_kind(flp, host);
+	flp_insert(flp, NULL);
+	flp_eject(flp);
+	check("in the session, a disk in and out: the host's", flp->trk80 && flp->doubleSide && !flp->protect);
+	check("the config has the user's own", flp_own_kind(flp) == FLP_RO);
+	flp_insert(flp, NULL);
+	flp_own_end(flp);
+	check("over, the host's disk in: the host's", flp->trk80 && flp->doubleSide && !flp->protect);
+	flp_own_keep(flp);
+	flp_own_end(flp);
+	check("a second session: the user's own still kept", flp_own_kind(flp) == FLP_RO);
+	flp_user_kind(flp, FLP_DS, FLP_DS);
+	check("one setting changed: only that one", flp->trk80 && (flp_own_kind(flp) == (FLP_RO | FLP_DS)));
+	flp_user_kind(flp, FLP_DS | FLP_RO, FLP_RO);
+	check("the tab too, the host's disk in", flp->protect && (flp_own_kind(flp) == FLP_RO));
+	flp_set_kind(disk, flp_own_kind(flp));
+	flp_take_disk(flp, disk);
+	check("another disk in: the user's own", !flp->trk80 && !flp->doubleSide && flp->protect);
+	flp_own_keep(flp);
+	flp_set_kind(flp, host);
+	flp_own_end(flp);
+	flp_eject(flp);
+	check("the host's disk out: the user's own", !flp->trk80 && !flp->doubleSide && flp->protect);
+	flp_own_keep(flp);
+	flp_set_kind(flp, host);
+	flp_own_end(flp);
+	check("over with no disk in: the user's own", !flp->trk80 && !flp->doubleSide && flp->protect);
+	flpDestroy(disk);
+	flpDestroy(flp);
+	// a state from the session, the host's disk in; then the user's own disk and locks
+	Computer* comp = machine();
+	xState* st = xstate_create();
+	flp = comp->dif->flp[1];
+	flp_set_kind(flp, FLP_80 | FLP_DS | FLP_RO);
+	flp_own_keep(flp);
+	flp_set_kind(flp, 0);
+	flp_insert(flp, NULL);
+	flp_own_end(flp);
+	sdcSetLock(comp->sdc, 0);
+	int ok = xstate_save(st, comp);
+	flp_insert(flp, NULL);
+	sdcSetLock(comp->sdc, 1);
+	ok = ok && xstate_go_back(st, comp);
+	check("gone back to a state from then: the drive the user's own", ok && flp->trk80 && flp->doubleSide && flp->protect && (flp->own == FLP_OWN_LIVE));
+	check("...and the card's lock", ok && comp->sdc->lock);
+	xstate_destroy(st);
+	// a snapshot of a machine whose card is not protected
+	szxBuf b;
+	memset(&b, 0, sizeof(b));
+	sdcSetLock(comp->sdc, 0);
+	ok = (szx_build(comp, &b) == ERR_OK) && !b.fail;
+	sdcSetLock(comp->sdc, 1);
+	ok = ok && (loadSZX_buf(comp, b.data, b.len) == ERR_OK);
+	check("a snapshot opened: the card's lock the user's", ok && comp->sdc->lock);
+	szx_ext_session = 1;
+	ok = ok && (loadSZX_buf(comp, b.data, b.len) == ERR_OK);
+	szx_ext_session = 0;
+	check("a session's: the host's", ok && !comp->sdc->lock);
+	sb_free(&b);
+	// a block just written, the card idle: its place in the buffer is past the last byte
+	comp->sdc->state = SDC_FREE;
+	comp->sdc->buf.pos = (int)sizeof(comp->sdc->buf.data);
+	memset(&b, 0, sizeof(b));
+	ok = (szx_build(comp, &b) == ERR_OK) && !b.fail;
+	comp->sdc->buf.pos = -1;
+	ok = ok && (loadSZX_buf(comp, b.data, b.len) == ERR_OK);
+	check("a card after a write: as it was", ok && (comp->sdc->buf.pos == (int)sizeof(comp->sdc->buf.data)));
+	sb_free(&b);
+	compDestroy(comp);
+}
+
 int main(int ac, char** av) {
 	if (ac < 3) {
 		fprintf(stderr, "usage: tdboot-bench ROMDIR TMPDIR\n");
@@ -893,6 +1171,9 @@ int main(int ac, char** av) {
 	show();
 	other();
 	hfe();
+	session();
+	prints();
+	drives();
 	same_disk();
 	return failures ? 1 : 0;
 }

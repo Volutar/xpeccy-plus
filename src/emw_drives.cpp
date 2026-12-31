@@ -284,7 +284,7 @@ void MainWin::fillCardMenu(QMenu* m, int card) {
 	act->setEnabled(!dir || (sdc->vfat && sdc->vfat->writable));
 	connect(act, &QAction::toggled, this, [card](bool on) {
 		if (np_sync_refuse()) return;		// a guest's cards are the host's
-		sdcSetLock(sd_card(conf.zx, card), on ? 1 : 0);
+		np_change(NPV_MEDIA, [card, on]() {sdcSetLock(sd_card(conf.zx, card), on ? 1 : 0);});
 	});
 }
 
@@ -345,7 +345,10 @@ void MainWin::fillDrivesMenu() {
 		act = m->addAction("Write Protect");
 		act->setCheckable(true);
 		act->setChecked(flp->protect);
-		connect(act, &QAction::toggled, this, [i](bool on) {conf.zx->dif->flp[i]->protect = on ? 1 : 0;});
+		connect(act, &QAction::toggled, this, [i](bool on) {
+			if (np_sync_refuse()) return;		// a guest's drives are the host's
+			np_change(NPV_MEDIA, [i, on]() {flp_user_kind(conf.zx->dif->flp[i], FLP_RO, on ? FLP_RO : 0);});
+		});
 	}
 
 	if (comp->ide->cfg != IDE_NONE) {

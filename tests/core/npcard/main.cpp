@@ -547,5 +547,30 @@ int main(int argc, char** argv) {
 		sdcDestroy(g);
 		sdcDestroy(h);
 	}
+
+	std::printf("== extras\n");
+	{
+		npwPut o;
+		npw_extras_put(o, {});
+		std::printf("  none: %i byte\n", (int)o.b.size());
+		std::vector<npwExtra> list = {{"later", false, {1, 2, 3}}, {"empty", false, {}}}, back;
+		o.b.clear();
+		npw_extras_put(o, list);
+		npwGet g(o.b.data(), o.b.size());
+		bool ok = npw_extras_get(g, &back) && !g.n && (back.size() == 2) && (back[0].name == "later") && (back[0].data == list[0].data);
+		std::printf("  two not known: %s, lacking '%s'\n", ok ? "read" : "BROKEN", npw_extras_lack(back).c_str());
+		list.push_back({"needed\n", true, {9}});
+		o.b.clear();
+		npw_extras_put(o, list);
+		npwGet h(o.b.data(), o.b.size());
+		ok = npw_extras_get(h, &back) && !h.n;
+		std::printf("  one it cannot do without: %s, lacking '%s'\n", ok ? "read" : "BROKEN", npw_extras_lack(back).c_str());
+		int taken = 0;
+		for (size_t n = 0; n < o.b.size(); n++) {
+			npwGet c(o.b.data(), n);
+			taken += npw_extras_get(c, &back);
+		}
+		std::printf("  cut short: %i of %i taken\n", taken, (int)o.b.size());
+	}
 	return 0;
 }

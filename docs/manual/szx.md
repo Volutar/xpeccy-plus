@@ -204,6 +204,7 @@ video mean something different there.
 | `DIF `, `FDC ` | the disk interface and its controller |
 | `FDCP` | the controller's command in progress: `dword plan` (-1 none), `byte` idle/seek-end bits, `byte` selected drive, `byte` the uPD765 plans' layout, `byte` the WD1793 plans' layout |
 | `FLP0`..`FLP3` | each drive: motor, head, track, position on the track, whether its disk was unsaved |
+| `TRDB` | TR-DOS starting a disk with no boot file, only while it does: `byte` 1 while it reads on for the file it did not find, then for each drive that shows the boot file `byte drive`, `byte sectors`, `byte cylinder`, `dword` the sectors not yet read, `dword` those read twice, the sectors' bytes |
 | `IDE `, `ATA0`, `ATA1` | the IDE interface and its two devices |
 | `SMNV` | SMUC's NVRAM |
 | `SDC ` | the SD card |
@@ -218,7 +219,7 @@ video mean something different there.
 | `ZIFI` | the ZX Evolution's ZiFi: see [TSConf](#tsconf) |
 
 The order of reading matters in one place: the drives and the tape are mounted after the
-snapshot is in, so `FLPn`, `DIF ` and `TAPE` wait until their images are back.
+snapshot is in, so `FLPn`, `DIF `, `TRDB` and `TAPE` wait until their images are back.
 
 ## TSConf
 

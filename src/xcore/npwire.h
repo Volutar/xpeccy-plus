@@ -15,14 +15,15 @@
 #define NPW_SLOTS	4		// = NP_SLOTS (npinput.h)
 #define NPW_DGRAM	1100		// = NP_FRAG: a datagram's most
 
-// the messages' format, raised by hand with any change to them (the machine is the core's hash)
-// Raising it, take out what keeps 6 readable to 2026.12.1 - the Next's X Y Z MODE: grep "next raise"
-#define NP_PROTO	6
+// The messages' format, raised by hand with any change to it. Not for a new field of a
+// machine's own or the checksum's rules (NP_SUM_VER, szx_ext.c): np_print() has builds refuse
+// each other by those. Nor for a new message, or a named extra at a STATE's end (npwExtra)
+#define NP_PROTO	7
 
 enum {
 	NPW_INPUT = 1,	// datagram: [frame 4][sum frame 4][sum 8][lead 2][afford][acks n]{[slot][known to 4]}
 			// [runs n]{[slot][first 4][count]{[len varint][record]}}
-	NPW_HELLO,	// guest: [tag][version][commit][machine][NPHF_*], strings as [len varint][bytes];
+	NPW_HELLO,	// guest: [tag][version][commit][machine][NPHF_*][np_print 8], strings as [len varint][bytes];
 			// the tag "n<NP_PROTO>.<core>" (buildinfo.h)
 	NPW_REFUSE,	// host: [why: NPR_*][words], NPR_MACHINE's [the host's machine][its ROMs' names]
 	NPW_STATE,	// host: the machine at a frame end, before its records (npsync.cpp)
@@ -71,19 +72,11 @@ enum {NPH_PAUSE = 1, NPH_LOADING, NPH_OTHER, NPH_FAST, NPH_LOST};
 #define NPT_AUTO	1		// auto play / stop
 #define NPT_REWIND	2		// rewind at end
 #define NPT_NEXT	4		// ...or the next tape of a set
-// ...and its speed in the next four bits, 1..11: 95..105 %; 0: 100 %, or a build that does not say
-static inline int npt_of_speed(int speed) {
-	return (speed == 100) ? 0 : (speed - 94) << 3;
-}
-// any value is taken: from the wire
-static inline int npt_speed(int t) {
-	const int step = (t >> 3) & 15;
-	return ((step >= 1) && (step <= 11)) ? 94 + step : 100;
-}
 
 // NPR_BUILD: a build before the tag, which compared commits; NPR_ROMS: unused; NPR_PROTO: another NP_PROTO;
-// NPR_CARD: the host's Next card is a folder it did not send
-enum {NPR_BUILD = 1, NPR_MACHINE, NPR_ROMS, NPR_FULL, NPR_BROKEN, NPR_PROTO, NPR_CARD};
+// NPR_CARD: the host's Next card is a folder it did not send; NPR_FIELDS: the two builds hold that
+// machine in other fields (np_print)
+enum {NPR_BUILD = 1, NPR_MACHINE, NPR_ROMS, NPR_FULL, NPR_BROKEN, NPR_PROTO, NPR_CARD, NPR_FIELDS};
 
 // little-endian bytes in and out
 struct npwPut {
@@ -111,6 +104,20 @@ struct npwGet {
 	const uint8_t* bytes(size_t k) {if (!have(k)) return nullptr; const uint8_t* r = p; p += k; n -= k; return r;}
 	std::string str();
 };
+
+// A STATE's end: [n varint]{[name][must][bytes]}, what is added to it with no raise: "cyls", and
+// what later builds send. A side passes over one it does not know, but with must set it cannot run
+// the machine without it
+struct npwExtra {
+	std::string name;
+	bool must = false;
+	std::vector<uint8_t> data;
+};
+#define NPW_EXTRAS_MAX	64
+void npw_extras_put(npwPut& o, const std::vector<npwExtra>& list);
+bool npw_extras_get(npwGet& g, std::vector<npwExtra>* list);	// false: broken
+// the first with must (this build sends and knows none such), its name for the log; empty: none
+std::string npw_extras_lack(const std::vector<npwExtra>& list);
 
 struct npwRecord {
 	int slot;

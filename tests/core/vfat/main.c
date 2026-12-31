@@ -36,6 +36,8 @@
 #include "vfat.h"
 #include "vfat_int.h"
 #include "sdcard.h"
+
+int sdcWrSector(SDCard*);		// sdcard.c
 #include "hdd.h"
 #include "xlog.h"
 
@@ -3395,6 +3397,12 @@ static void sc_unread(void) {
 		fill_rand(buf, 512);
 		if (!vfat_write(gvf, lba + 4, buf)) fail("unread %s: a whole sector refused", why[pass]);
 		memcpy(model[m].data + 2048, buf, 512);
+		// a netplay guest's protected folder under the host's lock: accepted, not written
+		card[1]->sealed = 1;
+		card[1]->addr = lba + 4;
+		memset(card[1]->buf.data, 0x5a, sizeof(card[1]->buf.data));
+		if (!sdcWrSector(card[1]) || !vfat_peek(gvf, lba + 4, sec) || memcmp(sec, buf, 512)) fail("unread %s: a sealed card", why[pass]);
+		card[1]->sealed = 0;
 		ticks(30);
 		vfat_news(gvf, NULL, NULL);		// what it could not carry over
 		if (vfat_unheard(gvf)) fail("unread %s: news after they were told", why[pass]);

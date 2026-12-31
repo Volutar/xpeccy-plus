@@ -66,6 +66,15 @@ enum {
 	FLP_RAW_HFE3
 };
 
+// A netplay guest's drive is the host's (flp_own_keep), and stays so after the session while
+// the host's disk is in: a game that plays on needs it
+enum {
+	FLP_OWN_LIVE = 0,	// the user's own
+	FLP_OWN_HELD,		// the host's, in a session
+	FLP_OWN_NEXT		// the session is over: the user's back with the disk out, or another in
+};
+enum {FLP_80 = 1, FLP_DS = 2, FLP_RO = 4};
+
 typedef struct {
 	unsigned trk80:1;	// fdd is 80T
 	unsigned doubleSide:1;	// fdd is DS
@@ -93,7 +102,10 @@ typedef struct {
 	int trklen;		// 12500 HD, 6250 DD
 	unsigned bootLeft;	// track 0: the sectors of bootTrk not yet read, bit 0 sector 1; 0: it is not shown
 	unsigned bootTwice;	// ...and which of them the DOS reads once more than the program
+	unsigned char bootSecs;	// the file's sectors, 32 at most
 	unsigned char bootCyl;	// where it is shown until the head steps off: 0 (side 0 only), or a cylinder past the image
+	unsigned char own;	// FLP_OWN_*
+	unsigned char ownKind;	// the user's drive while own is set: FLP_80 | FLP_DS | FLP_RO
 	char* path;
 	unsigned gen;		// new for each disk or name put in, or taken out: the same disk while it holds
 	int cyls;		// cylinders the inserted image holds, 0 when blank or unknown
@@ -112,6 +124,11 @@ typedef struct {
 } Floppy;
 
 Floppy* flpCreate(int, cbflpirq, void*);
+void flp_own_keep(Floppy*);
+void flp_own_end(Floppy*);
+int flp_own_kind(const Floppy*);	// the user's own drive: FLP_80 | FLP_DS | FLP_RO
+void flp_set_kind(Floppy*, int kind);
+void flp_user_kind(Floppy*, int mask, int kind);	// the user sets the bits of mask, in the drive and in their own
 void flpDestroy(Floppy*);
 
 void flp_set_path(Floppy*, const char*);
@@ -125,6 +142,10 @@ int flp_trk0(Floppy*);		// the head is at track 0, as the drive's sensor says
 // Shows the boot file. twice: a sector (from 0) that is read once for nothing, -1 none.
 // Returns the place, logical track << 8 | sector from 0; -1: there is none
 int flp_boot_show(Floppy*, const unsigned char* data, int secs, int twice, int dside);
+int flp_boot_shown(const Floppy*);
+const unsigned char* flp_boot_sector(const Floppy*, int n);	// one shown, from 0
+// Shown as a snapshot had it: what is still to be read, and read twice. 0: it does not go there
+int flp_boot_put(Floppy*, const unsigned char* data, int secs, int cyl, unsigned left, unsigned twice);
 void flp_boot_read(Floppy*, int hd, int sec);	// the controller has read that sector
 void flp_door(Floppy*, int open);	// opened or shut on the disk in, which stays
 int flp_door_open(Floppy*);
@@ -137,6 +158,7 @@ void flpStep(Floppy*,int);
 int flp_last_cyl(Floppy*);		// the last cylinder the head reaches
 int flp_wide(Floppy*);			// cylinders of an image past 86, else 0
 int flp_save_cyls(Floppy*);		// cylinders and sides a file of the whole disk has to hold
+int flp_live_cyls(Floppy*);		// flp_save_cyls() and the empty tracks laid out past them, for a netplay guest
 int flp_save_sides(Floppy*);
 int flp_track_blank(Floppy*, int tr);	// nothing on it: every byte 0, as a blank one reads in
 void flp_touch(Floppy*);		// the disk is changed

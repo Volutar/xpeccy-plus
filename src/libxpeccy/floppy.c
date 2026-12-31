@@ -87,9 +87,13 @@ static unsigned char flp_byte(Floppy* flp, flpTrack* t) {
 	return t->byte[flp->pos];
 }
 
+int flp_boot_shown(const Floppy* flp) {
+	return flp->bootLeft && (flp->bootGen == flp->gen);
+}
+
 // The track under the head: the boot file's where one is shown, for the disk it was made for
 static inline flpTrack* flp_under(Floppy* flp, int hd) {
-	if (flp->bootLeft && (flp->trk == flp->bootCyl) && (flp->bootGen == flp->gen) && (!hd || flp->bootCyl))
+	if (flp_boot_shown(flp) && (flp->trk == flp->bootCyl) && (!hd || flp->bootCyl))
 		return &flp->bootTrk[hd];
 	return &flp->data[(flp->trk << 1) | hd];
 }
@@ -213,6 +217,17 @@ int flp_save_sides(Floppy* flp) {
 int flp_last_cyl(Floppy* flp) {
 	int wide = flp_wide(flp);
 	return wide ? (wide - 1) : (flp->trk80 ? 86 : 43);
+}
+
+// What a netplay guest needs of the disk: flp_save_cyls(), and as far as the head goes the empty
+// tracks a reader laid out past them (a TRD's 84). A file has no use for those, but without them
+// the disk reads and writes otherwise
+int flp_live_cyls(Floppy* flp) {
+	int res = flp_save_cyls(flp);
+	for (int c = flp_last_cyl(flp); c >= res; c--) {
+		if (!flp_track_blank(flp, c << 1) || !flp_track_blank(flp, (c << 1) | 1)) return c + 1;
+	}
+	return res;
 }
 
 void flpStep(Floppy* flp, int dir) {
@@ -486,7 +501,7 @@ static int boot_near(Floppy* flp, const unsigned char* data, int secs) {
 	t->rawlen = 0;
 	for (int i = 0; i < secs; i++) {
 		int pos = t->map[10 + i];
-		if (!pos || (pos + 258 > flp->trklen) || ((t->field[pos + 255] & 0x0e) != 0x02)) return 0;
+		if ((pos < 4) || (pos + 258 > flp->trklen) || ((t->field[pos + 255] & 0x0e) != 0x02)) return 0;
 		// of 256 bytes: the CRC is next, by its field or, in an HFE with none for it, by its value
 		if (((t->field[pos + 256] & 0x0f) != 0x04)
 				&& (getCrc(t->byte + pos - 4, 260) != ((t->byte[pos + 256] << 8) | t->byte[pos + 257]))) return 0;
@@ -525,11 +540,25 @@ int flp_boot_show(Floppy* flp, const unsigned char* data, int secs, int twice, i
 	if (!flp->bootTrk) return -1;
 	int far = !boot_near(flp, data, secs);
 	if (far && (!dside || !boot_far(flp, data, secs))) return -1;
+	flp->bootSecs = secs;
 	flp->bootCyl = far ? BOOT_FAR_CYL : 0;
 	flp->bootGen = flp->gen;
 	flp->bootLeft = far ? ~0u : ((1u << secs) - 1) << 9;
 	flp->bootTwice = (!far && (twice >= 0) && (twice < secs)) ? (1u << (9 + twice)) : 0;
 	return far ? (BOOT_FAR_CYL * 2) << 8 : 9;
+}
+
+const unsigned char* flp_boot_sector(const Floppy* flp, int n) {
+	const flpTrack* t = &flp->bootTrk[flp->bootCyl ? n >> 4 : 0];
+	return t->byte + t->map[flp->bootCyl ? 1 + (n & 15) : 10 + n];
+}
+
+int flp_boot_put(Floppy* flp, const unsigned char* data, int secs, int cyl, unsigned left, unsigned twice) {
+	if (cyl && (cyl != BOOT_FAR_CYL)) return 0;
+	if (flp_boot_show(flp, data, secs, -1, cyl != 0) < 0) return 0;
+	flp->bootLeft = (flp->bootCyl == cyl) ? (cyl ? ~0u : left & flp->bootLeft) : 0;
+	flp->bootTwice = cyl ? 0 : twice & flp->bootLeft;
+	return flp->bootLeft != 0;
 }
 
 void flp_boot_read(Floppy* flp, int hd, int sec) {
@@ -544,9 +573,45 @@ void flp_boot_read(Floppy* flp, int hd, int sec) {
 	}
 }
 
+int flp_own_kind(const Floppy* flp) {
+	if (flp->own != FLP_OWN_LIVE) return flp->ownKind;
+	return (flp->trk80 ? FLP_80 : 0) | (flp->doubleSide ? FLP_DS : 0) | (flp->protect ? FLP_RO : 0);
+}
+
+void flp_set_kind(Floppy* flp, int kind) {
+	flp->trk80 = (kind & FLP_80) ? 1 : 0;
+	flp->doubleSide = (kind & FLP_DS) ? 1 : 0;
+	flp->protect = (kind & FLP_RO) ? 1 : 0;
+}
+
+void flp_user_kind(Floppy* flp, int mask, int kind) {
+	if (mask & FLP_80) flp->trk80 = (kind & FLP_80) ? 1 : 0;
+	if (mask & FLP_DS) flp->doubleSide = (kind & FLP_DS) ? 1 : 0;
+	if (mask & FLP_RO) flp->protect = (kind & FLP_RO) ? 1 : 0;
+	flp->ownKind = (flp->ownKind & ~mask) | (kind & mask);
+}
+
+void flp_own_keep(Floppy* flp) {
+	flp->ownKind = flp_own_kind(flp);
+	flp->own = FLP_OWN_HELD;
+}
+
+static void flp_own_back(Floppy* flp) {
+	if (flp->own != FLP_OWN_NEXT) return;
+	flp_set_kind(flp, flp->ownKind);
+	flp->own = FLP_OWN_LIVE;
+}
+
+void flp_own_end(Floppy* flp) {
+	if (flp->own != FLP_OWN_HELD) return;
+	flp->own = FLP_OWN_NEXT;
+	if (!flp->insert) flp_own_back(flp);
+}
+
 // if path is NULL, insert new unformatted disk
 // for uPD765: RDY state changed -> interrupt
 void flp_insert(Floppy* flp, const char* path) {
+	flp_own_back(flp);
 	flp->xirq(IRQ_FDD_RDY, flp->xptr);	// rdy 1->0
 	flp->insert = 1;
 	flp->door = 0;
@@ -564,6 +629,7 @@ void flp_insert(Floppy* flp, const char* path) {
 // in: its tracks and name by pointer, the drive's head, motor and sides as they
 // are. What the drive held goes back in disk, to be freed away from the emulation.
 void flp_take_disk(Floppy* flp, Floppy* disk) {
+	flp_own_back(flp);
 	flpTrack* data = flp->data;
 	char* path = flp->path;
 	flp->data = disk->data;
@@ -626,6 +692,7 @@ void flp_eject(Floppy* flp) {
 	flp->insert = 0;
 	flp->dwait = 5e8;
 	flp->bootLeft = 0;
+	flp_own_back(flp);
 }
 
 void flpGetTrack(Floppy* flp,int tr,unsigned char* dst) {

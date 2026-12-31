@@ -38,6 +38,7 @@ only one at a time. While the option is off, nothing listens.
 
 DeZog connects, and the machine stops where it was. Press **Continue** in VS Code to run
 it. When DeZog closes the connection, its breakpoints are removed and the machine runs on.
+In [netplay](netplay.md) only the host can use DeZog: a guest's Xpeccy+ closes the connection.
 
 For DeZog 3.8 and later:
 

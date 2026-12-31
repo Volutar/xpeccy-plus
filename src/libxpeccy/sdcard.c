@@ -254,6 +254,7 @@ int sdcWrSector(SDCard* sdc) {
 	x_media_wanted += x_media_spec;
 	if (x_runahead || x_media_spec) return 1;	// this frame is going to be rolled back
 	sdc->writes++;
+	if (sdc->sealed && !sdc->mem) return 1;
 	if (sdc->vfat) {
 		if ((sdc->addr >= sdc->maxlba) || !vfat_write(sdc->vfat, sdc->addr, sdc->buf.data + 1)) return 0;
 		x_media_writes++;

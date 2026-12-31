@@ -2007,18 +2007,13 @@ void SetupWin::fillPages() {
 	bootFile = QString::fromUtf8(conf.bootFile.c_str());
 	showBoot();
 	setRFIndex(cbFlpInterleave, flp_get_interleave());
-	Floppy* flp = comp->dif->flp[0];
-		a80box->setChecked(flp->trk80);
-		adsbox->setChecked(flp->doubleSide);
-	flp = comp->dif->flp[1];
-		b80box->setChecked(flp->trk80);
-		bdsbox->setChecked(flp->doubleSide);
-	flp = comp->dif->flp[2];
-		c80box->setChecked(flp->trk80);
-		cdsbox->setChecked(flp->doubleSide);
-	flp = comp->dif->flp[3];
-		d80box->setChecked(flp->trk80);
-		ddsbox->setChecked(flp->doubleSide);
+	QCheckBox* trk80[4] = {a80box, b80box, c80box, d80box};
+	QCheckBox* sides[4] = {adsbox, bdsbox, cdsbox, ddsbox};
+	for (int i = 0; i < 4; i++) {
+		const int kind = flp_own_kind(comp->dif->flp[i]);	// not a netplay host's
+		trk80[i]->setChecked(kind & FLP_80);
+		sides[i]->setChecked(kind & FLP_DS);
+	}
 	for (int i = 0; i < 4; i++)
 		setRFIndex(cbDrvSnd[i], ds_code(conf.snd.drive.drv[i]));
 // hdd
@@ -2583,8 +2578,10 @@ void SetupWin::applyGlobal(bool pagesOwn) {
 		QCheckBox* trk80[4] = {a80box, b80box, c80box, d80box};
 		QCheckBox* ds[4] = {adsbox, bdsbox, cdsbox, ddsbox};
 		for (int i = 0; i < 4; i++) {
-			comp->dif->flp[i]->trk80 = trk80[i]->isChecked() ? 1 : 0;
-			comp->dif->flp[i]->doubleSide = ds[i]->isChecked() ? 1 : 0;
+			Floppy* flp = comp->dif->flp[i];
+			const int kind = (trk80[i]->isChecked() ? FLP_80 : 0) | (ds[i]->isChecked() ? FLP_DS : 0);
+			// what was changed, no more: a netplay host's disk may still be in a drive of its kind
+			flp_user_kind(flp, (kind ^ flp_own_kind(flp)) & (FLP_80 | FLP_DS), kind);
 		}
 // hdd
 		comp->ide->master->type = getRFIData(hm_type);
@@ -3861,12 +3858,14 @@ void SetupWin::cfgLoaded() {
 }
 
 void SetupWin::cfgImport() {
+	if (np_sync_refuse()) return;
 	QString path = QFileDialog::getOpenFileName(this, tr("Import settings"),
 		QString::fromLocal8Bit(conf.path.confDir.c_str()) + SLASH CFG_NAME,
 		tr(CFG_FILTER));
 	if (path.isEmpty()) return;
 	if (!areSure("Load the settings from this file?\n"
 		"All your settings are replaced, this machine included.")) return;
+	if (np_sync_refuse()) return;		// a join may end while it asks
 	if (!xconf_import(path)) {
 		shitHappens("Could not read the settings file");
 		return;
@@ -3875,7 +3874,9 @@ void SetupWin::cfgImport() {
 }
 
 void SetupWin::cfgReset() {
+	if (np_sync_refuse()) return;
 	if (!areSure("Reset to the emulator's default settings?\nYour own machines are kept.")) return;
+	if (np_sync_refuse()) return;
 	if (!xconf_reset()) {
 		shitHappens("Could not read the settings");
 		return;

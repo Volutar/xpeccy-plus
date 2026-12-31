@@ -732,6 +732,7 @@ int xDisasmModel::fill() {
 }
 
 int xDisasmModel::update_lst() {
+	EmuLock lk;		// the Next's view moves its latches and puts them back; a hidden table is filled too, the machine running
 	int res = fill();
 	int i;
 	Computer* comp = conf.zx;

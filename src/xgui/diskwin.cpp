@@ -115,7 +115,7 @@ xDiskWin::xDiskWin(QWidget* p):QDialog(p) {
 			protect->setChecked(!on);
 			return;
 		}
-		np_change(NPV_MEDIA, [drv, on]() {conf.zx->dif->flp[drv]->protect = on ? 1 : 0;});
+		np_change(NPV_MEDIA, [drv, on]() {flp_user_kind(conf.zx->dif->flp[drv], FLP_RO, on ? FLP_RO : 0);});
 	});
 	connect(fast, &QCheckBox::clicked, this, [this](bool on) {
 		if (np_sync_refuse()) {			// the session's, the host's

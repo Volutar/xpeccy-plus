@@ -113,12 +113,10 @@ void npr_nxrow(npRec* r, int row, int col, int down) {
 	put_byte(r, down ? 1 : 0);
 }
 
-// Builds up to 2026.12.1 read `which` by its lowest bit alone, so the four pass them unseen.
-// NP_PROTO's next raise: `which`, then the state as a varint
 void npr_joy(npRec* r, int which, int state) {
 	put_byte(r, NPE_JOY);
-	put_byte(r, (which & 1) | ((state & XJ_NEXT) >> 7));
-	put_byte(r, state & 0xff);
+	put_byte(r, which & 1);
+	put_uint(r, state & XJ_ALL);
 }
 
 void npr_mouse(npRec* r, int dx, int dy, int buttons, int wheel) {
@@ -180,9 +178,9 @@ static int rd_broken(npRd* d) {
 
 // a joystick as npr_joy() wrote it: which, its contacts into st
 static int get_joy(npRd* d, int* st) {
-	int b = get_byte(d);
-	*st = ((b << 7) & XJ_NEXT) | get_byte(d);
-	return b & 1;
+	int which = get_byte(d) & 1;
+	*st = get_uint(d) & XJ_ALL;
+	return which;
 }
 
 // a key as put_entry() wrote it; the name is no one's
@@ -412,6 +410,8 @@ void np_hold_get(npHold* h, Computer* comp, const npMach* m) {
 	h->mbtn = (comp->mouse->lmb ? 1 : 0) | (comp->mouse->rmb ? 2 : 0) | (comp->mouse->mmb ? 4 : 0);
 	h->nmiKey = comp->flgNMIRQ && !comp->nmiUp;	// the button, not a key held over a power-on
 	h->nmiUp = comp->nmiUp;
+	h->nmiLeft = (comp->flgNMIRQ && (comp->nmiUntil > comp->tickTotal)) ? comp->nmiUntil - comp->tickTotal : 0;
+	h->nmiLine = comp->nmiLine;
 	h->mach = *m;
 	h->tape = *comp->tape;
 }
@@ -437,7 +437,8 @@ void np_hold_put(const npHold* h, Computer* comp, npMach* m) {
 	comp->nmiKey = h->nmiKey;
 	comp->nmiUp = h->nmiUp;
 	comp->flgNMIRQ = (h->nmiKey || h->nmiUp) ? 1 : 0;	// a snapshot has none of it
-	if (!comp->flgNMIRQ) comp->nmiLine = 0;
+	comp->nmiUntil = comp->tickTotal + h->nmiLeft;
+	comp->nmiLine = h->nmiLine;
 	*m = h->mach;
 	if (tap_same_image(comp->tape, &h->tape)) szx_tape_copy(comp->tape, &h->tape);	// all a snapshot has of it
 	x_input_bump();
@@ -604,21 +605,14 @@ static void io_kbd(npIO* io, Keyboard* k) {
 	io_int(io, &k->kper);
 }
 
-// 4 has a slot's joystick in a byte; 5, all its contacts, is written only while a slot holds Y, Z, X
-// or MODE: builds up to 2026.12.1 read 4 alone. NP_PROTO's next raise: 5 always, 4 gone
-#define NP_HOLD_VER	4
-#define NP_HOLD_WIDE	5
-
-static int np_hold_ver(const npHold* h) {
-	for (int s = 0; s < NP_SLOTS; s++)
-		if ((h->mach.joy[s][0] | h->mach.joy[s][1]) & XJ_NEXT) return NP_HOLD_WIDE;
-	return NP_HOLD_VER;
-}
+// raised with any change to the fields below: builds of two versions refuse each other (np_print)
+#define NP_HOLD_VER	6
+#define NP_NMI_LEFT_MOST	(1LL << 32)	// ticks: far past the frames a click holds the button
 
 static void io_hold(npIO* io, npHold* h) {
-	int ver = np_hold_ver(h);
+	int ver = NP_HOLD_VER;
 	io_int(io, &ver);
-	if (!io->w && (ver != NP_HOLD_VER) && (ver != NP_HOLD_WIDE)) {
+	if (!io->w && (ver != NP_HOLD_VER)) {
 		io->d->pos = io->d->len + 1;
 		return;
 	}
@@ -634,17 +628,17 @@ static void io_hold(npIO* io, npHold* h) {
 	io_mark(io, "nmi");
 	io_int(io, &h->nmiKey);
 	io_int(io, &h->nmiUp);
+	io_ll(io, &h->nmiLeft);
+	io_int(io, &h->nmiLine);
+	if (!io->w) {		// from the wire: any value
+		if ((h->nmiLeft < 0) || (h->nmiLeft > NP_NMI_LEFT_MOST)) h->nmiLeft = 0;
+		h->nmiLine = !!h->nmiLine;
+	}
 	io_mark(io, "slots");
 	for (int s = 0; s < NP_SLOTS; s++) {
 		for (int j = 0; j < 2; j++) {
-			unsigned char low = (unsigned char)h->mach.joy[s][j];
-			if (ver == NP_HOLD_WIDE) {
-				io_u16(io, &h->mach.joy[s][j]);
-				h->mach.joy[s][j] &= XJ_ALL;
-			} else {
-				io_u8(io, &low);
-				h->mach.joy[s][j] = low;
-			}
+			io_u16(io, &h->mach.joy[s][j]);
+			h->mach.joy[s][j] &= XJ_ALL;
 		}
 		io_u8(io, &h->mach.mbtn[s]);
 	}
@@ -812,4 +806,12 @@ void np_ext_parts(Computer* comp, const unsigned char* file, size_t len, npSumPa
 	if (file) szx_ext_sum_file(comp, file, len, np_sum_field, to);
 	else szx_ext_sum_own(comp, np_sum_field, to);
 	free(to);
+}
+
+// raised with a change to what np_sum_walk() sums besides the records' fields, or how
+#define NP_SUM_VER	1
+
+unsigned long long np_print(Computer* comp) {
+	const int ver[2] = {NP_HOLD_VER, NP_SUM_VER};
+	return x_mix64(szx_ext_print(comp), (const unsigned char*)ver, sizeof(ver));
 }

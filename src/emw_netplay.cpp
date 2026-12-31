@@ -7,9 +7,11 @@
 #include "libxpeccy/filetypes/szx.h"
 #include "version.h"
 #include "xcore/buildinfo.h"
+#include "xcore/dezog.h"
 #include "xcore/netplay.h"
 #include "xcore/npsync.h"
 #include "xcore/npwire.h"
+#include "xcore/serial.h"
 #include "xcore/vscalers.h"
 #include "xcore/cheats.h"
 #include "xgui/netplaywin.h"
@@ -72,6 +74,11 @@ QString net_peer_name(int peer) {
 	return "A guest";
 }
 
+static QString net_machine_name() {
+	const xMachine* mac = xm_find(conf.macId);
+	return QString::fromLocal8Bit((mac ? mac->name : conf.macId).c_str());
+}
+
 // host: the guest's link is still up
 static bool net_peer_up(int peer) {
 	for (const npPeerInfo& p : np_status().peers)
@@ -86,6 +93,7 @@ void MainWin::netSendHello() {
 	net_build_put(o, net_own_build());
 	o.str(xm_signature());
 	o.u8((net_join_role == NPRO_OBSERVE) ? NPHF_OBSERVE : (net_join_role == NPRO_NAV) ? NPHF_NAV : 0);
+	o.u64(np_sync_print());
 	np_send(NP_HOST_ID, NPW_CHAN, o.b.data(), o.b.size(), true);
 }
 
@@ -186,6 +194,7 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		}
 		const std::string sig = g.str();
 		const unsigned hf = g.u8();
+		const uint64_t print = (proto == NP_PROTO) ? g.u64() : 0;	// another's hello may end here
 		const bool nav = hf & NPHF_NAV;
 		const bool watch = (hf & NPHF_OBSERVE) || nav;
 		if (g.bad || (sig.size() > XM_SIG_MAX)) {
@@ -201,6 +210,12 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		const std::string own = xm_signature();
 		if (!xm_sig_same(own, sig)) {
 			net_refuse(peer, NPR_MACHINE, QString("The host's machine differs: %0").arg(QString::fromStdString(xm_sig_differs(own, sig))), own);
+			return;
+		}
+		if (print != np_sync_print()) {
+			net_refuse(peer, NPR_FIELDS, QString("The host runs Xpeccy+ %0, you run %1. They cannot play together on %2. Use the same build or another machine")
+				.arg(mine, theirs, net_machine_name()));
+			setMessage(QString(" %0 could not join (Xpeccy+ %1) ").arg(net_peer_name(peer), theirs));
 			return;
 		}
 		// a player: the first slot no guest has, 1 to 3 (the host's is 0); an observer none
@@ -370,6 +385,12 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 			netLeaveSaying((lack & SZXP_CARD) ? "Left the session. The host's Next runs on an SD card that netplay cannot send"
 				: "Left the session. The host's tape or disk could not be sent");
 		};
+		const std::string later = ok ? npw_extras_lack(st.extras) : std::string();
+		if (!later.empty()) {
+			xlog(XLG_NET, XLL_WARN, "netplay: the host's machine needs \"%s\", which this build does not know", later.c_str());
+			netLeaveSaying("Left the session. The host's Xpeccy+ is newer and uses something yours does not support. Update Xpeccy+");
+			return;
+		}
 		int lack = ok ? szx_session_peek(st.szx, st.szxLen) : 0;
 		if (ok && (st.card == NPC_CARD)) lack &= ~SZXP_CARD;		// it came with the STATE
 		if (ok && (st.card == NPC_FOLDER)) {
@@ -444,6 +465,13 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 				.arg(QString::fromStdString(st.sig.substr(0, st.sig.find('\n'))).left(64), QString::fromStdString(miss)));
 			return;
 		}
+		if (ok && (st.print != np_sync_print())) {
+			if (!other) emu_unlock();
+			const QString host = netRoster.empty() ? QString("another Xpeccy+") : "Xpeccy+ " + net_words(netRoster[0].build);
+			netLeaveSaying(QString("Left the session. The host runs %0, you run %1. They cannot play together on %2")
+				.arg(host, QString::fromStdString(xb_own_words()), net_machine_name()));
+			return;
+		}
 		if (ok) {
 			np_guards_on();
 			if (other) emu_lock();
@@ -459,7 +487,9 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 			if (ok) {
 				// the machine replaced, in part too when a tape or disk of it did not go in: what
 				// was set on the old one goes before leaving as well
+				serial_session_esp();		// else the load boots the module this side still has
 				lack = np_szx_put(conf.zx, st.szx, st.szxLen);
+				serial_session_esp();
 				x_state_replaced();		// a guest's own: np_event leaves it
 				ok = !lack && np_sync_state_in(conf.zx, peer, st);
 			}
@@ -478,6 +508,7 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 			netOwnMac.clear();
 			xm_nv_hold();		// the host's CMOS and clock are in it now, not this side's to keep
 			netBorrowSaid = false;
+			netOwnPausesEnd();
 			// in a game again: a link lost before it is over
 			netStateTaken();
 		} else if (lack > 0) {
@@ -564,6 +595,19 @@ void MainWin::netLeaveSaying(const QString& text) {
 	box->setAttribute(Qt::WA_DeleteOnClose);
 	box->setWindowModality(Qt::NonModal);
 	box->show();
+}
+
+// guest, the host's machine in: what stopped this side's own before the join holds none of the
+// host's. A window open since then stays open, as one opened in a session
+void MainWin::netOwnPausesEnd() {
+	if (pause_has(PR_DEBUG)) emit s_debug_off();
+	dezog_end();
+	if (pause_has(PR_VIEW)) viewEnd();
+	const int own = ~(PR_QUIT | PR_EXIT | PR_EXTRA | PR_NETLOST | PR_DEBUG);
+	if (!((conf.emu.pause | conf.emu.pauseReq) & own)) return;
+	pause_del(PR_PAUSE);		// not by pause(): that asks the host to go on
+	conf.emu.pauseReq &= ~PR_PAUSE;
+	pause(false, own & ~PR_PAUSE);
 }
 
 // A pause in a session: one for the window's sake (a menu, the focus, Save History) stops

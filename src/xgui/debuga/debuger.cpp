@@ -387,8 +387,9 @@ bool DebugWin::stop() {
 	Computer* comp = conf.zx;
 	if (!ui_asm.cbAccT->isChecked())
 		tCount = comp->tickCount;	// before compExec to add current opcode T
-	// DeZog holds the machine: closing the window leaves it where DeZog shows it
-	if (comp->flgDBG && !pause_has(PR_DEZOG)) {
+	// DeZog holds the machine: closing the window leaves it where DeZog shows it. A netplay
+	// guest's is the host's, no instruction of this side's own on it
+	if (comp->flgDBG && !pause_has(PR_DEZOG) && !np_sync_guest()) {
 		// one opcode, and the scope has to hear it too or the wave has a notch
 		// in it at every resume
 		int tm;
@@ -990,7 +991,7 @@ DebugWin::DebugWin(QWidget* par):QMainWindow(par) {
 	// restoreState refuses a state whose version differs, and leaves docks it
 	// finds no entry for wherever they happen to be - which is how an old file
 	// scatters the new panels. Refused or damaged: fall back to the default.
-	QString path = conf.path.confDir.c_str();
+	QString path = QString::fromLocal8Bit(conf.path.confDir.c_str());
 	path.append("/debuga.layout");
 	QFile file(path);
 	if (file.open(QFile::ReadOnly)) {
@@ -1011,7 +1012,7 @@ DebugWin::~DebugWin() {
 	// user left (see hideEvent), so take the kept one
 	QByteArray state = isVisible() ? saveState(DBG_LAYOUT_VERSION) : dockLayout;
 	if (state.isEmpty()) state = saveState(DBG_LAYOUT_VERSION);
-	QString path = conf.path.confDir.c_str();
+	QString path = QString::fromLocal8Bit(conf.path.confDir.c_str());
 	path.append("/debuga.layout");
 	conf_put(path, state);
 	dumpwin->deleteLater();

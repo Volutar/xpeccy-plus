@@ -39,6 +39,43 @@ std::string npwGet::str() {
 	return s ? std::string((const char*)s, k) : std::string();
 }
 
+void npw_extras_put(npwPut& o, const std::vector<npwExtra>& list) {
+	o.var((uint32_t)list.size());
+	for (const npwExtra& e : list) {
+		o.str(e.name);
+		o.u8(e.must ? 1 : 0);
+		o.var((uint32_t)e.data.size());
+		o.bytes(e.data.data(), e.data.size());
+	}
+}
+
+bool npw_extras_get(npwGet& g, std::vector<npwExtra>* list) {
+	list->clear();
+	const uint32_t count = g.var();
+	if (g.bad || (count > NPW_EXTRAS_MAX)) return false;
+	for (uint32_t i = 0; i < count; i++) {
+		npwExtra e;
+		e.name = g.str();
+		e.must = g.u8() != 0;
+		const uint32_t len = g.var();
+		const uint8_t* p = g.bytes(len);
+		if (!p) return false;
+		e.data.assign(p, p + len);
+		list->push_back(std::move(e));
+	}
+	return true;
+}
+
+std::string npw_extras_lack(const std::vector<npwExtra>& list) {
+	for (const npwExtra& e : list) {
+		if (!e.must) continue;		// this build knows none that has it
+		std::string name;
+		for (char c : e.name.substr(0, 40)) name += ((c >= 0x20) && (c < 0x7f)) ? c : '?';
+		return name.empty() ? "?" : name;
+	}
+	return std::string();
+}
+
 void npwOut::add(int slot, uint32_t frame, const uint8_t* rec, size_t len) {
 	q[slot & 3].push_back({slot & 3, frame, std::vector<uint8_t>(rec, rec + len)});
 }

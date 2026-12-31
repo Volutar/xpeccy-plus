@@ -132,7 +132,11 @@ QString library_cache() {
 }
 
 std::string conf_dir(const char* confdir) {
-	if (confdir) return confdir;
+	// whole, as the usual one is: a ROM found under a relative one was looked for in it twice over
+	if (confdir) {
+		const QString dir = QDir::fromNativeSeparators(QString::fromLocal8Bit(confdir));
+		return QDir::toNativeSeparators(QDir::cleanPath(QFileInfo(dir).absoluteFilePath())).toLocal8Bit().constData();
+	}
 #if defined(__WIN32)
 	// beside the exe, not argv[0]: that is what was typed, a bare name from a console
 	return std::string(QDir::toNativeSeparators(QCoreApplication::applicationDirPath()).toLocal8Bit().constData()) + "\\config";
@@ -381,6 +385,7 @@ bool saveConfig() {
 		own.flash = conf.tape.flash;
 		own.edge = conf.tape.edge;
 		own.fdcFast = (fdcFlag & FDC_FAST) ? 1 : 0;
+		own.gsReset = conf.zx->gs->reset;
 	}
 	fprintf(cfile, "fdcturbo = %s\n", YESNO(own.fdcFast));
 	fprintf(cfile, "folder.write = %s\n", YESNO(conf.fold.rw));
@@ -594,7 +599,7 @@ bool saveConfig() {
 	// psg.frq and psg.stereo belong to the machine now and are not written here
 	// any more; an older config still sets them, the once
 	fprintf(cfile, "separation = %i\n", conf.snd.sep);	// the GS's as well
-	fprintf(cfile, "gs.reset = %s\n", YESNO(conf.zx->gs->reset));
+	fprintf(cfile, "gs.reset = %s\n", YESNO(own.gsReset));
 	fprintf(cfile, "gs.stereo = %i\n", conf.zx->gs->stereo);
 	fprintf(cfile, "gs.neogs.rom = %s\n", conf.ngsFile.c_str());
 

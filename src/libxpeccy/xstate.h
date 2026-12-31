@@ -44,8 +44,8 @@ void xstate_destroy(xState*);
 // saved (a profile or hardware switch in between), and then it changes nothing.
 int xstate_save(xState*, Computer*);
 int xstate_load(xState*, Computer*);
-// The same for the user going back (rewind, a quick save): the disks are in or out, and
-// write protected, as the user has left them since
+// The same for the user going back (rewind, a quick save): the disks are in or out, the
+// drives and the cards' locks set, as the user has left them since
 int xstate_go_back(xState*, Computer*);
 // The chips as they stand, their fm too: a YM2203's may have run its timers only while
 // a copy made its sound (fm_stale). For a state never heard - run-ahead's - or one whose

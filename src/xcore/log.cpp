@@ -270,7 +270,7 @@ QStringList log_about() {
 	res << QString("sdl: %1").arg(sdl_line());
 	res << QString("zlib: build %1").arg(ZLIB_VERSION);
 	res << QString("screen: %1").arg(screen_line());
-	res << QString("config: %1").arg(QString::fromStdString(conf.path.confDir));
+	res << QString("config: %1").arg(QString::fromLocal8Bit(conf.path.confDir.c_str()));
 	const xMachine* mac = xm_find(conf.macId);
 	res << QString("machine: %1").arg(QString::fromStdString(mac ? mac->name : conf.macId));
 	return res;
@@ -308,7 +308,7 @@ static QStringList log_bases(const QString& want_dir) {
 	QStringList bases;
 	if (!want_dir.isEmpty()) bases << want_dir;
 	bases << QCoreApplication::applicationDirPath();
-	bases << QString::fromStdString(conf.path.confDir);
+	bases << QString::fromLocal8Bit(conf.path.confDir.c_str());
 	return bases;
 }
 

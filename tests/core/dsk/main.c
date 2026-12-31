@@ -1621,11 +1621,34 @@ static void drive_set(const char* tmp) {
 		}
 		printf("\n");
 	}
-	// a one-sided image after a two-sided one, read into the drive itself: nothing of the old one left
+	// a netplay guest's: every track the head reaches, those the reader laid out past the disk too
 	Floppy* f = flpCreate(0, dummy_irq, NULL);
 	size_t len = 0;
-	trd_read(f, trd);
+	trd_wide_image(img, 160);
+	img[8 * 256 + 0xe2] = 100;
+	img[8 * 256 + 0xe5] = (2560 - 1600) & 0xff;
+	img[8 * 256 + 0xe6] = (2560 - 1600) >> 8;
+	snprintf(out, sizeof(out), "%s.set.trd", tmp);
+	write_file(out, img, 0xa0000);
+	trd_read(f, out);
+	remove(out);
 	unsigned char* u = udi_build(f, &len);
+	for (int live = 0; live < 2; live++) {
+		if (live) {
+			free(u);
+			u = udi_build_as(f, flp_live_cyls(f), flp_save_sides(f), &len);
+		}
+		snprintf(out, sizeof(out), "%s.set.udi", tmp);
+		write_file(out, u, len);
+		Floppy* g = flpCreate(0, dummy_irq, NULL);
+		udi_read(g, out);
+		int same = 1;
+		for (int t = 0; t <= flp_last_cyl(f) * 2 + 1; t++)
+			same &= !memcmp(f->data[t].byte, g->data[t].byte, f->trklen) && !memcmp(f->data[t].field, g->data[t].field, f->trklen);
+		printf("  %s: %d cylinders, all the head reaches: %s\n", live ? "for a guest" : "saved", u[9] + 1, same ? "the same" : "not all there");
+		flpDestroy(g);
+	}
+	// a one-sided image after a two-sided one, read into the drive itself: nothing of the old one left
 	Floppy* one = flpCreate(0, dummy_irq, NULL);
 	one->doubleSide = 0;
 	trd_format(one);

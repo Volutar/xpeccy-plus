@@ -64,7 +64,6 @@ netplay a record: ok
 netplay what a slot holds: ok
 netplay a STATE: ok
 netplay a player gone: ok
-netplay as protocol 6 had it: ok
 == ks3 board
 Next: NR 00 0A 01 32 0E 03 0F 00, 07 after C7 33, A0 after FF 39, 2 MB
 KS3: NR 00 0A 01 33 0E 03 0F 03, 07 after C7 37, A0 after FF 3B, 4 MB

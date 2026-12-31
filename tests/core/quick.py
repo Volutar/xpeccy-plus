@@ -23,7 +23,8 @@ text cut into `== <case>` sections, and a case passes when its section is the sa
             names on the disk and in a URL
   zxpic     zxpic-bench: ZX pictures that are no plain screen, each format to dots; bad files refused
   npcard    npcard-bench: netplay's SD card, the host's image to a guest's in memory, every sector
-            alike; writes, a guest's drift, a short image's end; 2000 broken messages
+            alike; writes, a guest's drift, a short image's end; 2000 broken messages; the named
+            extras at a STATE's end
   npchan    npchan-bench: netplay's stream in virtual time over a line with a rate, a queue, delay
             and loss - messages whole, the line taken, the game's datagrams on time; hostile packets
   brk       brk-bench: breakpoints against the Z80's bus cycles (Read, Fetch, Interrupt) on a 48K
@@ -41,7 +42,8 @@ text cut into `== <case>` sections, and a case passes when its section is the sa
             TR-DOS's hold on the port, the boards with no place for it; the Fuller Box's AY on #3F
             and #5F, its clock and its snapshots
   nmi       nmi-bench: the Beta disk's magic button, held as a level, against the Scorpion's
-            schematic - a tap from the 128 menu lands, 48 BASIC never, an edge per return to RAM
+            schematic - a tap from the 128 menu lands, 48 BASIC never, an edge per return to RAM;
+            a tap with netplay's STATE taken while it holds: both machines go on as one
   power     power-bench: the power on every core - nothing of what ran before is left in the RAM,
             the sound card, the divMMC, the registers and the palettes; the NVRAM keeps
   fdtrap    fdtrap-bench: fast disk access's ROM traps - TR-DOS's and +3DOS's delays and byte loops
@@ -56,9 +58,12 @@ text cut into `== <case>` sections, and a case passes when its section is the sa
   tsuline   tsuline-bench: what TSConf's sprites and tiles have time for in a line, over random lines -
             the sums of the dots the original Verilog puts out (core/tsuline/README.md)
   savefail  savefail-bench: the savers on a file that takes no bytes - the error, the disk or tape
-            still changed, the old file whole, nothing left beside; HDD and SD sectors not taken
+            still changed, the old file whole, nothing left beside; HDD and SD sectors not taken;
+            a netplay guest's own protected card not written
   tdboot    tdboot-bench: a TR-DOS disk with no boot - its only program or the boot file starts, what
-            else is typed ends as before, the file is shown for one load, the disk stays as it is
+            else is typed ends as before, the file is shown for one load, the disk stays as it is;
+            a session with the host's file, a snapshot from the middle of a boot's load; what
+            netplay's checksum is made of, a guest's drives and card locks its own after a session
   thread    thread-bench: xStdThread - every thread runs once, also when it ends before detach();
             and no std::thread, std::async, CreateThread or _beginthread is started in src/
             (src/xcore/xthread.h says why)

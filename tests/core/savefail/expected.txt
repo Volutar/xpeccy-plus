@@ -110,6 +110,12 @@ a path past MAX_PATH: saved: ok
 taken: no error: ok
 not taken: the drive says so: ok
 == sector/sd
+a card, its lock on: refused: ok
+a card under a host's lock: accepted, not written: ok
+a card, the session over: written: ok
+a spec card, its lock on: refused: ok
+a spec card under a host's lock: accepted, not written: ok
+a spec card, the session over: written: ok
 taken: no error: ok
 not taken: the card says so: ok
 == sna48

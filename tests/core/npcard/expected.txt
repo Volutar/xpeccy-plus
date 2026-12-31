@@ -37,3 +37,8 @@
   closed in memory: no card
 == folder
   the file is on the card: yes; read before a session 0, in it 1, the guest's alike
+== extras
+  none: 1 byte
+  two not known: read, lacking ''
+  one it cannot do without: read, lacking 'needed?'
+  cut short: 0 of 31 taken

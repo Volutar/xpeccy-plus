@@ -116,8 +116,13 @@ before that point is upstream's history and is not repeated here.
 - **Virtual Keyboard**: its own right-click menu now has **Show**, so you can hide a docked keyboard
   from there.
 - **Debugger**: a small number, as in `LD HL,#0000`, is no longer shown as the name of a ROM routine.
-- **Netplay**: if you have not set your name, you now get one such as `Player-7K3F` instead of
-  Player. You can change it.
+- **Netplay**:
+  - This version and older ones cannot play together. If one tries to join the other, both players
+    see why it cannot.
+  - On a TR-DOS disk with no boot file, netplay shows no file menu. The host's boot file starts for
+    everyone, or nothing if the host has this turned off.
+  - If you have not set your name, you now get one such as `Player-7K3F` instead of Player. You can
+    change it.
 - **Smaller downloads**: the Windows packages are about 12 MB smaller, because the manual's pictures
   are stored once, not once per language. Development builds no longer include the manual: their
   Help > Manual opens the latest one on the web.
@@ -151,8 +156,24 @@ before that point is upstream's history and is not repeated here.
     changes for the guests too.
   - Guests now play the tape at the host's tape speed. Before, a speed other than 100% could
     disconnect them.
+  - On the ZX Spectrum Next, a guest that has just joined no longer needs a resync at once.
+  - On the ZX Spectrum Next, a rare resync in the middle of a game is gone.
+  - A guest that joins while the host pauses now sees **Held by the host** at once.
+  - A TR-DOS program that uses a disk past its 80th cylinder now runs the same for the guests.
+  - If your own machine was paused when you joined, the game no longer stands still.
+  - Started with `--confdir` and a relative path, Xpeccy+ could not join a host whose machine differs
+    from its own. Now it can.
+  - Breakpoints no longer spoil a session. A guest's are counted and logged, but do not stop its
+    machine.
+  - Floppy drives or an SD card's write protection set differently from the host's no longer cause
+    endless resyncs.
+  - Your own SD card with **Write Protect** on is no longer written to when the host's card is not
+    protected. This happened on TSConf.
+  - On TSConf, a program that wrote to the SD card could cause endless resyncs. It no longer does.
   - If a session ends while a guest has Options open, **OK** no longer saves the host's tape and
     disk settings as the guest's.
+- **A folder used as an SD card** keeps its **Write Protect** at a Hard Reset and when you switch
+  machines. Before, it was turned off, and the machine could write to the folder.
 - **Held hotkeys**: fast forward, slow motion, rewind and Fast mode no longer stay on after you
   release the key if you pressed or released Shift, Ctrl or Alt meanwhile, or switched to
   another window.

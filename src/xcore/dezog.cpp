@@ -19,6 +19,7 @@
 
 #include <QtGlobal>
 #include "dezog.h"
+#include "npsync.h"
 #include "xcore.h"
 
 static int cliOn = 0;
@@ -583,6 +584,13 @@ static void dz_command(int seq, int cmd, const QByteArray& in) {
 	}
 	emu_lock();
 	Computer* comp = conf.zx;
+	if (np_sync_guest()) {
+		// the host's machine: neither stopped nor written to here
+		emu_unlock();
+		xlog(XLG_NET, XLL_WARN, "DeZog: a netplay guest's machine is the host's, the session ends");
+		dzCli->abort();
+		return;
+	}
 	if (dzOn && (cmd != CMD_INIT) && !dz_same(comp)) {
 		// the machine changed under the session: DeZog's picture of it is gone
 		emu_unlock();

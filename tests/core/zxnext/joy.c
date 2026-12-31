@@ -157,7 +157,7 @@ static void netplay_check(void) {
 	memset(table, 0, sizeof(table));
 	table[1].joy[0] = NPJ_J1;
 	table[1].joy[1] = NPJ_J2;
-	int applied = 1, held = 1, release = 1, state = 1, old = 1;
+	int applied = 1, held = 1, release = 1, state = 1;
 	for (int j = 0; j < 2; j++) {
 		Joystick* joy = j ? comp->joyb : comp->joy;
 		for (int b = 0; b <= 13; b++) {
@@ -168,9 +168,6 @@ static void netplay_check(void) {
 			npr_joy(&rec, j, st);
 			p[1] = rec.data;
 			len[1] = rec.len;
-			// as builds up to 2026.12.1 read it: the kind, bit 0 of `which`, the eight contacts
-			// (`old` goes at NP_PROTO's next raise, with its line in expected.txt)
-			if ((rec.len != 3) || ((rec.data[1] & 1) != j) || (rec.data[2] != (st & 0xff))) old = 0;
 			if (!np_apply(comp, &m, table, p, len) || (joy->state != st)) applied = 0;
 			memset(&tr, 0, sizeof(tr));
 			npt_feed(&tr, rec.data, rec.len);
@@ -178,14 +175,6 @@ static void netplay_check(void) {
 			// a STATE's hold, into the machine with nothing pressed
 			npr_clear(&hold);
 			npr_hold(&hold, comp, &m);
-			// its version, zigzag: the older builds' 4 unless Y, Z, X or MODE is held; and in 4 the slots
-			// at its end, each a byte a joystick and one of the mouse buttons
-			if (hold.data[0] != ((st & XJ_NEXT) ? 10 : 8)) old = 0;
-			if (!(st & XJ_NEXT)) {
-				const unsigned char* sl = hold.data + hold.len - NP_SLOTS * 3;
-				for (int i = 0; i < NP_SLOTS * 3; i++)
-					if (sl[i] != ((i == 3 + j) ? st : 0)) old = 0;
-			}
 			memset(&back, 0, sizeof(back));
 			joy->state = 0;
 			if (!np_hold_read(comp, &back, hold.data, hold.len) || (joy->state != st) || (back.joy[1][j] != st)) state = 0;
@@ -200,7 +189,6 @@ static void netplay_check(void) {
 	check("netplay", "what a slot holds", held);
 	check("netplay", "a STATE", state);
 	check("netplay", "a player gone", release);
-	check("netplay", "as protocol 6 had it", old);
 	npr_free(&rec);
 	npr_free(&hold);
 	compDestroy(comp);

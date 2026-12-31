@@ -436,6 +436,17 @@ static void ser_esp_unrest(Computer* comp) {
 	serEspRested = false;
 }
 
+// The ESP out for a session. A guest calls it around the host's machine going in too: the frames
+// it catches up on run before the next serial_frame, and the host has had no module in them
+void serial_session_esp() {
+	if (serEsp) {
+		esp_detach(NULL);	// the line's rate left: the session's (a host's STATE may come first)
+		serEsp = SER_ESP_NONE;
+	}
+	serEspRested = true;
+	esp_forget_snapshot();
+}
+
 void serial_frame(Computer* comp) {
 	static bool hooked = false;
 	if (!hooked) {
@@ -454,13 +465,8 @@ void serial_frame(Computer* comp) {
 	// Held too (a pause, an autostart): what the module said meanwhile would go to the
 	// guests in the host's machine, and on in their own module from the snapshot
 	if (np_active() || np_sync_on()) {
-		if (serEsp) {
-			esp_detach(NULL);	// the line's rate left: the session's (a host's STATE may come first)
-			serEsp = SER_ESP_NONE;
-		}
-		serEspRested = true;
 		for (int i = 0; i < 2; i++) ser_drop(next ? comp : NULL, i, "a netplay session");
-		esp_forget_snapshot();
+		serial_session_esp();
 		return;
 	}
 	if (serEspRested) ser_esp_unrest(comp);

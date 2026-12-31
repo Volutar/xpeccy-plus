@@ -14,3 +14,10 @@ Pentagon, held: back in RAM 3 times, 3 NMIs: ok
 Pentagon, let go: back in RAM, none: ok
 Scorpion, RAM at #0000: a second's hold, one NMI: ok
 Scorpion, a state from while the key was down: let go: ok
+== netplay
+Scorpion, a tap and a STATE: held in 4 of 4, let go on both as one: ok
+Scorpion, a tap and a STATE: the sums: ok
+Scorpion, RAM at #0000, a tap and a STATE: held in 4 of 4, let go on both as one: ok
+Scorpion, RAM at #0000, a tap and a STATE: the sums: ok
+Pentagon, a tap and a STATE: held in 4 of 4, let go on both as one: ok
+Pentagon, a tap and a STATE: the sums: ok

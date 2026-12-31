@@ -184,6 +184,8 @@
   40 tracks, one side: trd whole udi whole hfe whole dsk whole
   86 cylinders, 80 said: trd whole udi whole hfe whole dsk whole
   86 cylinders, 80 said, 40 tracks, one side: trd whole udi whole hfe whole dsk whole
+  saved: 80 cylinders, all the head reaches: not all there
+  for a guest: 84 cylinders, all the head reaches: the same
   a one-sided UDI after a two-sided disk: sides in the file 1, side 1 holds a sector: no
 == scl-save
   two files and an erased one: saved, the file written, the disk saved: ok

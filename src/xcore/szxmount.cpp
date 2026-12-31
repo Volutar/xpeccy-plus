@@ -190,8 +190,8 @@ static bool szx_holds(Computer* comp, const szxMedia* m, const QString& link) {
 		int dsk = !strcmp(m->ext, "dsk") && (m->kind == SZX_MED_PLUS3);
 		if (!strcmp(m->ext, "udi") || dsk) {		// ours: as the drive has it now
 			size_t len = 0;
-			// a UDI of its own width and sides: older saves cut some disks
-			const int cyls = (m->size > 10) ? qMin(m->data[9] + 1, flp_save_cyls(flp)) : 80;
+			// a UDI of its own width and sides: older saves cut some disks, a session's holds more
+			const int cyls = (m->size > 10) ? qMin(m->data[9] + 1, 128) : 80;
 			const int sides = ((m->size > 10) && !m->data[10]) ? 1 : 2;
 			unsigned char* now = dsk ? dsk_build(flp, &len) : udi_build_as(flp, cyls, sides, &len);
 			return szx_built_same(now, len, m);
@@ -602,11 +602,14 @@ int np_szx_put(Computer* comp, const unsigned char* data, size_t size) {
 	if (comp->rzx.play) rzxStop(comp);
 	szx_ext_session = 1;
 	const int got = loadSZX_buf(comp, data, size);
+	int left = 0;
+	if (got == ERR_OK) {
+		szx_exact = true;
+		szx_session = true;
+		left = szx_mount(comp, QString());	// the drives' records are taken here
+	}
 	szx_ext_session = 0;
 	if (got != ERR_OK) return -1;
-	szx_exact = true;
-	szx_session = true;
-	const int left = szx_mount(comp, QString());
 	szx_session = false;
 	szx_exact = false;
 	if (left) xlog(XLG_FILE, XLL_WARN, "szx: %d of the host's tapes and disks did not go in", left);

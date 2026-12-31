@@ -84,6 +84,9 @@ typedef struct {
 	sdcMem* mem;		// a card held in memory, nothing on the host (image: its label)
 	unsigned int gen;	// moves whenever the card is taken out, put in or read anew; no two cards share one
 	unsigned puts;		// sectors written into the image file since it was opened
+	// a netplay guest's own card under the host's lock switch, its own on: a write is
+	// answered as the host's, and never made. The medium's, so no state has it
+	int sealed;
 	struct {		// data buffer
 		int pos;
 		unsigned char data[515];	// data packet: token(1),data(512),crc(2)

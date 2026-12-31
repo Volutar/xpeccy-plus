@@ -26,6 +26,7 @@
 #include "../libxpeccy/filetypes/szx.h"
 #include "../libxpeccy/xlog.h"
 #include "../libxpeccy/basictype.h"
+#include "../libxpeccy/trdosboot.h"
 #include "../libxpeccy/xstate.h"
 #include "../libxpeccy/video/video.h"
 #include "../libxpeccy/xhash.h"
@@ -480,7 +481,7 @@ static struct {
 	int barrierAt;			// the last frame end every record was waited for at
 	int sumEvery;			// a checksum every so many frame ends, 0: none
 	std::deque<std::pair<int, unsigned long long>> finalSums;	// the last final frame ends summed
-	int picHash;			// the picture hashed at each keep
+	int picHash;			// the picture hashed at each keep: 1 the whole raster, 2 what is drawn of it
 } npE;
 
 static npeFrame& npe_in(int f) {
@@ -581,8 +582,15 @@ static void npe_keep(Computer* comp, int f) {
 	if (npE.picHash) {
 		Video* vid = comp->vid;
 		unsigned long long h = 0xcbf29ce484222325ULL;
-		for (int y = 0; y < vid->full.y; y++)
-			h = x_mix64(h, bufimg + y * bytesPerLine, vid->full.x * 8);
+		if (npE.picHash == 2) {
+			// the rest is what the buffer held before: a guest's was blacked by its machine switch
+			const int x1 = std::min(vid->drb.x, vid->vend.x), y1 = std::min(vid->drb.y, vid->vend.y);
+			for (int y = vid->dlt.y; (x1 > vid->dlt.x) && (y < y1); y++)
+				h = x_mix64(h, bufimg + y * bytesPerLine + vid->dlt.x * 8, (x1 - vid->dlt.x) * 8);
+		} else {
+			for (int y = 0; y < vid->full.y; y++)
+				h = x_mix64(h, bufimg + y * bytesPerLine, vid->full.x * 8);
+		}
 		k.pic = h;
 	}
 }
@@ -1078,11 +1086,14 @@ static struct {
 	double replayAvg, busyAvg;	// ns: a frame run again, a frame's work as it is shown
 	long long replayNsSeen, replayedSeen;
 	int keptFast, keptFlash, keptEdge;	// a guest's own tape settings, back when it ends
-	int keptTape;			// ...NPT_*, its speed too
+	int keptTape;			// ...NPT_*
+	int keptSpeed;			// ...and its speed
 	double keptFrq;			// ...its overclock
 	double keptTurbo;		// ...the turbo switch's step
 	int keptFdc;			// ...and Fast Disk Access
 	int keptLba[2], keptDma[2];	// ...and its IDE drives' LBA and DMA (master, slave): a STATE sets the host's (DMA: no setting puts it back)
+	int keptGsReset;		// ...General Sound's reset with the machine
+	int keptLock[3];		// ...its cards' lock switches: the SD card's, the divMMC's two
 	int kept;			// the above are kept (np_sync_state_pre), until np_sync_end
 	std::atomic<int> holding;			// host: a phase of its own (NPH_*): the session holds, its machine runs alone
 	std::atomic<int> held;			// guest: held by the host (NPH_*) until a STATE past heldAt
@@ -1267,6 +1278,14 @@ static void npl_fill_absent(int f) {
 	npl_forward();
 }
 
+static void npl_say_hold(int peer) {
+	npwPut o;
+	o.u8(NPW_HOLD);
+	o.u8(npL.holding);
+	o.u32(npE.frame);
+	npl_send(peer, o.b, true);
+}
+
 // what the netplay thread has handed over: records, acknowledgements, PLAY and PLAYING
 static void npl_take_inbox() {
 	std::vector<std::pair<int, npwInput>> in;
@@ -1292,6 +1311,7 @@ static void npl_take_inbox() {
 		p.bareSerial = 0;
 		if (npL.stateLater.empty()) npL.laterSince = npe_now();
 		npL.stateLater.push_back(admit[i]);
+		if (npL.holding) npl_say_hold(admit[i]);	// its STATE comes only once the hold ends
 	}
 	for (int id : part) {
 		auto it = npL.peers.find(id);
@@ -1453,13 +1473,12 @@ static double npl_double(uint64_t u) {
 	return d;
 }
 
-static int npl_tape_get(Computer* comp) {
-	return (conf.tape.autostart ? NPT_AUTO : 0) | (conf.tape.rewind ? NPT_REWIND : 0) | (conf.tape.setNext ? NPT_NEXT : 0)
-		| npt_of_speed(comp->tape->speed);
+static int npl_tape_get() {
+	return (conf.tape.autostart ? NPT_AUTO : 0) | (conf.tape.rewind ? NPT_REWIND : 0) | (conf.tape.setNext ? NPT_NEXT : 0);
 }
 
-static void npl_tape_set(Computer* comp, int t) {
-	tape_set_speed(comp->tape, npt_speed(t));
+static void npl_tape_set(Computer* comp, int t, int speed) {
+	tape_set_speed(comp->tape, speed);
 	conf.tape.autostart = (t & NPT_AUTO) ? 1 : 0;
 	conf.tape.rewind = (t & NPT_REWIND) ? 1 : 0;
 	conf.tape.setNext = (t & NPT_NEXT) ? 1 : 0;
@@ -1477,9 +1496,10 @@ static void npl_put_table(npwPut& o) {
 }
 
 // STATE: [frame 4][your slot, 255 none][slots][table]{[record]}[hold][ldcReads 4][head]
-// [clock: secs 8, ns 8, done 8, seed 4, power 4][flash][edge][tape: NPT_*][overclock 8]
-// [turbo step 8][fast disk access][machine id][its settings][szx][drift: 1, sent for its sums
-// gone apart][the Next's SD card: npc_put], byte strings as
+// [clock: secs 8, ns 8, done 8, seed 4, power 4][flash][edge][tape: NPT_*][its speed][overclock 8]
+// [turbo step 8][fast disk access][the machine][its ROMs' names][np_print 8][TR-DOS's boot: TDB_*]
+// [its file][szx][drift: 1, sent for its sums gone apart][held: known to 4][record]
+// [the Next's SD card: npc_put][extras: npw_extras_put], byte strings as
 // [len varint][bytes], doubles as their bits. On the wire all after the type is deflated: [size varint][deflated]
 // (np_sync_state_open) - the picture so far and the tape and disks go whole
 struct nplCard {
@@ -1523,12 +1543,19 @@ static bool npl_state_make(Computer* comp, int cur, int you, bool drift, const n
 	// guest's own fast loading is not the host's
 	o.u8(tape_flash());
 	o.u8(tape_edge());
-	o.u8(npl_tape_get(comp));
+	o.u8(npl_tape_get());
+	o.u8(comp->tape->speed);
 	o.u64(npl_bits(comp->frqMul));
 	o.u64(npl_bits(comp->turboStep));
 	o.u8((fdcFlag & FDC_FAST) ? 1 : 0);
 	o.str(xm_signature());
 	o.str(xm_rom_hints());
+	o.u64(np_print(comp));
+	const unsigned char* boot;
+	int bootLen;
+	o.u8(tdb_session_get(&boot, &bootLen));
+	o.var(bootLen);
+	o.bytes(boot, bootLen);
 	o.var((uint32_t)szx.size());
 	o.bytes(szx.data(), szx.size());
 	o.u8(drift ? 1 : 0);
@@ -1541,6 +1568,12 @@ static bool npl_state_make(Computer* comp, int cur, int you, bool drift, const n
 	o.var(held.len);
 	o.bytes(held.data, held.len);
 	npc_put(o, card.kind, card.m, serial, card.parts);
+	npwExtra cyls = {"cyls", false, {}};
+	for (int i = 0; i < 4; i++) {
+		Floppy* flp = comp->dif->flp[i];
+		cyls.data.push_back(flp->insert ? (uint8_t)flp_save_cyls(flp) : 0);
+	}
+	npw_extras_put(o, {cyls});
 	uLong raw = (uLong)(o.b.size() - 1);
 	uLongf zlen = compressBound(raw);
 	std::vector<uint8_t> z(zlen);
@@ -2501,12 +2534,16 @@ void np_sync_set_rule(int slot, const npSlotRule& rule) {
 // guest's pad Sinclair keys as often as not); the mouse is the host's
 static void npl_engine(Computer* comp, int nslots, int local) {
 	npe_start(comp, nslots, local, npl_log, 0, NULL);
+	// every frame is drawn on every side: undrawn, the Next's picture state differs. The frames
+	// a join catches up on do not ask fast_picture_frame()
+	vid_still_end(comp->vid);
+	comp->vid->stillOk = 0;
 	for (int s = 1; s < NP_SLOTS; s++)
 		npTable[s].mouse = 0;
 	npl_table_seen();
 	pause_del(PR_MENU | PR_FOCUS | PR_SAVES);	// the window's own: they stop no one in a session
 	npE.sumEvery = npl_log ? 1 : NPE_SUM_STEP;
-	npE.picHash = npl_log ? 1 : 0;
+	npE.picHash = npl_log ? 2 : 0;
 }
 
 void np_sync_host_start(Computer* comp) {
@@ -2515,6 +2552,7 @@ void np_sync_host_start(Computer* comp) {
 	emu_lock();
 	npl_reset();
 	npl_engine(comp, NP_SLOTS, 0);
+	tdb_session_own();
 	npL.host = 1;
 	npL.from[0] = 0;
 	npL.state = NPS_HOST;
@@ -2522,6 +2560,17 @@ void np_sync_host_start(Computer* comp) {
 	xm_snow_keep(comp);		// snow switched off for now is on again
 	emu_unlock();
 	xlog(XLG_INPUT, XLL_INFO, "netplay: hosting, the input latched at frame ends");
+}
+
+uint64_t np_sync_print() {
+	EmuLock lk;
+	return conf.zx ? np_print(conf.zx) : 0;
+}
+
+void np_sync_boot() {
+	EmuLock lk;
+	if (!npL.host || (npL.state == NPS_OFF) || !tdb_session_stale()) return;
+	np_change(NPV_MEDIA, tdb_session_own);
 }
 
 void np_sync_admit(int peer, int slot) {
@@ -2578,11 +2627,16 @@ bool np_sync_state_read(const std::vector<uint8_t>& msg, npSyncState* st) {
 	st->flash = g.u8();
 	st->edge = g.u8();
 	st->tape = g.u8();
+	st->speed = g.u8();
 	st->frqMul = npl_double(g.u64());
 	st->turboStep = npl_double(g.u64());
 	st->fdcFast = g.u8();
 	st->sig = g.str();
 	st->hints = g.str();
+	st->print = g.u64();
+	st->boot = g.u8();
+	st->bootLen = g.var();
+	st->bootFile = g.bytes(st->bootLen);
 	st->szxLen = g.var();
 	st->szx = g.bytes(st->szxLen);
 	st->drift = g.u8() != 0;
@@ -2590,10 +2644,11 @@ bool np_sync_state_read(const std::vector<uint8_t>& msg, npSyncState* st) {
 	st->heldLen = g.var();
 	st->held = g.bytes(st->heldLen);
 	if (!npc_get(g, &st->card, &st->cardMap, &st->cardSerial, &st->cardParts)) return false;
+	if (!npw_extras_get(g, &st->extras)) return false;
 	st->size = msg.size();
 	// a clock some hundred times the board's at most, as a turbo step goes
 	auto clock = [](double d) {return std::isfinite(d) && (d > 0) && (d <= 256);};
-	return !g.bad && st->hold && st->szx && !g.n && clock(st->frqMul) && clock(st->turboStep);
+	return !g.bad && st->hold && st->szx && !g.n && (st->speed >= 95) && (st->speed <= 105) && clock(st->frqMul) && clock(st->turboStep);
 }
 
 bool np_sync_state_open(const std::vector<uint8_t>& wire, std::vector<uint8_t>* msg) {
@@ -2817,21 +2872,30 @@ bool np_sync_state_pre(Computer* comp, const npSyncState& st) {
 		x_media_spec = 0;
 	}
 	if ((npL.state == NPS_OFF) && !npL.kept) {
-		npL.keptTape = npl_tape_get(comp);
+		npL.keptTape = npl_tape_get();
+		npL.keptSpeed = comp->tape->speed;
 		npL.keptFrq = comp->frqMul;
 		npL.keptTurbo = comp->turboStep;
 		npL.keptFast = conf.tape.fast;
 		npL.keptFlash = conf.tape.flash;
 		npL.keptEdge = conf.tape.edge;
 		npL.keptFdc = fdcFlag & FDC_FAST;
+		npL.keptGsReset = comp->gs->reset;
 		ATADev* ata[2] = {comp->ide->master, comp->ide->slave};
 		for (int i = 0; i < 2; i++) {
 			npL.keptLba[i] = ata[i]->hasLBA;
 			npL.keptDma[i] = ata[i]->hasDMA;
 		}
+		for (int i = 0; i < 4; i++) flp_own_keep(comp->dif->flp[i]);
+		npL.keptLock[0] = xm_next_user_lock();	// not that of a card in for the user's
+		for (int i = 0; i < 2; i++) npL.keptLock[i + 1] = comp->div->card[i]->lock;
+		// the host's lock comes with its STATE, the cards stay this side's
+		comp->sdc->sealed = npL.keptLock[0];
+		for (int i = 0; i < 2; i++) comp->div->card[i]->sealed = npL.keptLock[i + 1];
 		npL.kept = 1;
 	}
-	npl_tape_set(comp, st.tape);
+	npl_tape_set(comp, st.tape, st.speed);
+	tdb_session_set(st.boot, st.bootFile, (int)std::min<uint32_t>(st.bootLen, INT_MAX));
 	compSetTurbo(comp, st.frqMul);
 	comp->turboStep = st.turboStep;
 	setFlagBit(st.fdcFast, &fdcFlag, FDC_FAST);
@@ -2897,6 +2961,14 @@ bool np_sync_state_in(Computer* comp, int peer, const npSyncState& st) {
 	conf.tape.edge = st.edge;
 	if (st.flash || st.edge) conf.tape.fast = 1;		// the speed-up itself is off in a session (fastload.cpp)
 	tape_apply_options(comp->tape);		// the tape's own copies, which the machine reads
+	// the disks came with the empty cylinders past them (flp_live_cyls): a file saved here has
+	// the host's own
+	for (const npwExtra& e : st.extras) {
+		for (size_t i = 0; (e.name == "cyls") && (i < 4) && (i < e.data.size()); i++) {
+			Floppy* flp = comp->dif->flp[i];
+			if (flp->insert && e.data[i] && (e.data[i] <= 128)) flp->cyls = e.data[i];
+		}
+	}
 	np_host_off(comp);
 	if (!np_hold_read(comp, &npM, st.hold, (int)st.holdLen)) return false;
 	ldcReads = st.ldc;
@@ -3011,12 +3083,8 @@ void np_sync_phase(Computer* comp) {
 			x_media_spec = 0;
 			npE.wantedAt = x_media_wanted;
 		}
-		npwPut o;
-		o.u8(NPW_HOLD);
-		o.u8(want);
-		o.u32(npE.frame);
 		for (auto& it : npL.peers)
-			if (it.second.admitted) npl_send(it.first, o.b, true);
+			npl_say_hold(it.first);
 		xlog(XLG_INPUT, XLL_INFO, "netplay: the session holds (%i)", want);
 	} else {
 		// what was pressed meanwhile went in as it was; the host's slot holds nothing from
@@ -3037,13 +3105,15 @@ bool np_sync_own(npOwnConf* own) {
 	own->autostart = (npL.keptTape & NPT_AUTO) ? 1 : 0;
 	own->rewind = (npL.keptTape & NPT_REWIND) ? 1 : 0;
 	own->setNext = (npL.keptTape & NPT_NEXT) ? 1 : 0;
-	own->speed = npt_speed(npL.keptTape);
+	own->speed = npL.keptSpeed;
 	own->fast = npL.keptFast;
 	own->flash = npL.keptFlash;
 	own->edge = npL.keptEdge;
 	own->fdcFast = npL.keptFdc ? 1 : 0;
+	own->gsReset = npL.keptGsReset;
 	own->lba[0] = npL.keptLba[0];
 	own->lba[1] = npL.keptLba[1];
+	for (int i = 0; i < 3; i++) own->lock[i] = npL.keptLock[i];
 	return true;
 }
 
@@ -3131,7 +3201,7 @@ void np_sync_end(Computer* comp) {
 		conf.tape.fast = npL.keptFast;
 		conf.tape.flash = npL.keptFlash;
 		conf.tape.edge = npL.keptEdge;
-		npl_tape_set(comp, npL.keptTape);
+		npl_tape_set(comp, npL.keptTape, npL.keptSpeed);
 		tape_apply_options(comp->tape);
 		if (comp->frqMul != npL.keptFrq) {
 			compSetTurbo(comp, npL.keptFrq);
@@ -3139,11 +3209,18 @@ void np_sync_end(Computer* comp) {
 		}
 		comp->turboStep = npL.keptTurbo;
 		setFlagBit(npL.keptFdc, &fdcFlag, FDC_FAST);
+		comp->gs->reset = npL.keptGsReset;
 		ATADev* ata[2] = {comp->ide->master, comp->ide->slave};
 		for (int i = 0; i < 2; i++) {
 			ata[i]->hasLBA = npL.keptLba[i];
 			ata[i]->hasDMA = npL.keptDma[i];
 		}
+		for (int i = 0; i < 4; i++) flp_own_end(comp->dif->flp[i]);
+		xm_next_user_lock_set(npL.keptLock[0]);
+		comp->sdc->sealed = 0;
+		for (int i = 0; i < 2; i++) comp->div->card[i]->sealed = 0;
+		for (int i = 0; i < 2; i++)
+			if (!comp->div->card[i]->mem) sdcSetLock(comp->div->card[i], npL.keptLock[i + 1]);
 		rewind_clear();		// its states are the session's machine, the host's drives' LBA too
 		npL.kept = 0;
 	}

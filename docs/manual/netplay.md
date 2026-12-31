@@ -112,11 +112,13 @@ say one a day newer, can still join: both sides say **runs a different build** a
 version, and the light's tooltip says **Another build**. The machines may then drift apart now
 and then; the host's goes to the guest again (a resync), and the status bar says **Back in sync**.
 
-On the ZX Spectrum Next and the ZX Evolution (TSConf), Xpeccy+ 2027.1 and older versions cannot
-play together: the guest drops out after a few seconds.
+Xpeccy+ 2027.1 and older versions cannot play together: the host refuses the guest, and both see why.
+Two later versions may refuse each other on one machine, say the ZX Spectrum Next, and still play on
+another.
 
-While the session lasts, the host's settings for fast tape loading, tape speed and the processor
-clock are used too; yours come back when it ends.
+While the session lasts, the host's settings for fast tape loading, tape speed, the processor
+clock and [disks with no boot file](disks.md#the-boot-file) are used too; yours come back when it
+ends.
 
 The Next's SD card comes over: the card of a program the host opened, System/Next, or the
 host's own card, an image or a folder, up to 256 MB of files (the image itself up to 4 GB). Joining then
@@ -131,7 +133,8 @@ on stays in memory and is lost at a Hard Reset or when Xpeccy+ closes. If the ho
 the guest is turned away. After the session, a Hard Reset makes the folder writable again.
 
 Other hard disk and SD card images do not come over: start with the same image on every
-computer. A program that writes to one can leave the copies different.
+computer. A program that writes to one can leave the copies different. Your own card with
+**Write Protect** on is never written to.
 
 Neither side waits for the other's presses. A machine goes on as if the other player
 pressed nothing new, and when their presses arrive, it runs the last few frames again with
@@ -147,11 +150,14 @@ Only the host controls the machine. On a guest, opening a file, a reset, the tap
 **Fast** and the Debugger are refused with **Only the host can do that** in the status bar,
 and the **Machine** page of Options is grayed out. What the host does reaches everyone: when
 the host opens a file, resets or changes the processor clock, the machine goes to the guests again.
+If you have the Debugger open when you join, it closes. Your breakpoints are counted and logged,
+but do not stop the machine.
 
 While the host pauses, has the Debugger, Options or a file window open, or runs at full
 speed (**Fast**, a tape loading fast), the guests are held: their machine stands still with
 the pause sign over the picture, and **Held by the host** says why. It goes on when the
-host's machine comes over again.
+host's machine comes over again. If you join while the host pauses, you see the message too, and
+the host's machine comes when the host goes on.
 
 ### Pausing together
 
@@ -325,6 +331,9 @@ When neither works, the window or the status bar says why:
   with the same build. Update it.
 - **... Their netplay versions differ** - the two versions, both named, talk different
   netplay. Use the same build.
+- **... They cannot play together on ...** - the two versions emulate this machine too differently.
+  Use the same build, or pick another machine.
+- **The host's Xpeccy+ is newer and uses something yours does not support** - update your Xpeccy+.
 - **The host's machine differs: ...** with **It cannot run here: ...** - what differs
   is named, and what is missing here, say **ROM 0 (name) is not in your ROM folder**: copy
   that file into your ROM folder, then join again.
