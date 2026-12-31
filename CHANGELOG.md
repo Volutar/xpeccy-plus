@@ -161,6 +161,8 @@ before that point is upstream's history and is not repeated here.
   - A guest that joins while the host pauses now sees **Held by the host** at once.
   - A TR-DOS program that uses a disk past its 80th cylinder now runs the same for the guests.
   - If your own machine was paused when you joined, the game no longer stands still.
+  - Started with `--confdir` and a relative path, Xpeccy+ could not join a host whose machine differs
+    from its own. Now it can.
   - Breakpoints no longer spoil a session. A guest's are counted and logged, but do not stop its
     machine.
   - Floppy drives or an SD card's write protection set differently from the host's no longer cause
