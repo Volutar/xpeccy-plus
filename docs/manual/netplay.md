@@ -133,7 +133,8 @@ on stays in memory and is lost at a Hard Reset or when Xpeccy+ closes. If the ho
 the guest is turned away. After the session, a Hard Reset makes the folder writable again.
 
 Other hard disk and SD card images do not come over: start with the same image on every
-computer. A program that writes to one can leave the copies different.
+computer. A program that writes to one can leave the copies different. Your own card with
+**Write Protect** on is never written to.
 
 Neither side waits for the other's presses. A machine goes on as if the other player
 pressed nothing new, and when their presses arrive, it runs the last few frames again with
