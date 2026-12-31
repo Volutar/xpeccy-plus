@@ -169,8 +169,11 @@ before that point is upstream's history and is not repeated here.
     endless resyncs.
   - Your own SD card with **Write Protect** on is no longer written to when the host's card is not
     protected. This happened on TSConf.
+  - On TSConf, a program that wrote to the SD card could cause endless resyncs. It no longer does.
   - If a session ends while a guest has Options open, **OK** no longer saves the host's tape and
     disk settings as the guest's.
+- **A folder used as an SD card** keeps its **Write Protect** at a Hard Reset and when you switch
+  machines. Before, it was turned off, and the machine could write to the folder.
 - **Held hotkeys**: fast forward, slow motion, rewind and Fast mode no longer stay on after you
   release the key if you pressed or released Shift, Ctrl or Alt meanwhile, or switched to
   another window.
