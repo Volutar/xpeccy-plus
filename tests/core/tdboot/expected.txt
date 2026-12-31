@@ -218,6 +218,9 @@
   over with no disk in: the user's own: ok
   gone back to a state from then: the drive the user's own: ok
   ...and the card's lock: ok
+  a snapshot opened: the card's lock the user's: ok
+  a session's: the host's: ok
+  a card after a write: as it was: ok
 == disk-trdos.rom
   the boot file ran: 77: ok
   every track the same, to its weak sectors: ok

@@ -712,7 +712,9 @@ static void sdc_mount_again(SDCard* sdc) {
 void sdc_remount(SDCard* sdc) {
 	if (!sdc || !sdc->image || sdc->mem) return;		// a card in memory has nothing to read again
 	const int held = sdc->vfat ? sdc->vfat->guestsHold : 0;
+	const int lock = sdc->lock;		// the same card: its switch as it was
 	sdc_mount_again(sdc);
+	sdcSetLock(sdc, lock);
 	if (sdc->vfat) sdc->vfat->guestsHold = held;
 }
 
@@ -728,7 +730,9 @@ bool sdc_mount_over(SDCard* sdc, const QString& sub, const QString& subName, con
 	if (entries) *entries = vfat_pin_entries(vf, vfat_pin_node(vf, subName.toUtf8().constData()));
 	vf->hold = sdc->vfat->hold;		// read again, not mounted anew: asked or not, as it was
 	vf->frozen = sdc->vfat->frozen;		// and made read-only or not
+	const int lock = sdc->lock;
 	sdcSetFolder(sdc, path.toLocal8Bit().constData(), vf);
+	sdcSetLock(sdc, lock);
 	return true;
 }
 

@@ -1116,6 +1116,28 @@ static void drives(void) {
 	check("gone back to a state from then: the drive the user's own", ok && flp->trk80 && flp->doubleSide && flp->protect && (flp->own == FLP_OWN_LIVE));
 	check("...and the card's lock", ok && comp->sdc->lock);
 	xstate_destroy(st);
+	// a snapshot of a machine whose card is not protected
+	szxBuf b;
+	memset(&b, 0, sizeof(b));
+	sdcSetLock(comp->sdc, 0);
+	ok = (szx_build(comp, &b) == ERR_OK) && !b.fail;
+	sdcSetLock(comp->sdc, 1);
+	ok = ok && (loadSZX_buf(comp, b.data, b.len) == ERR_OK);
+	check("a snapshot opened: the card's lock the user's", ok && comp->sdc->lock);
+	szx_ext_session = 1;
+	ok = ok && (loadSZX_buf(comp, b.data, b.len) == ERR_OK);
+	szx_ext_session = 0;
+	check("a session's: the host's", ok && !comp->sdc->lock);
+	sb_free(&b);
+	// a block just written, the card idle: its place in the buffer is past the last byte
+	comp->sdc->state = SDC_FREE;
+	comp->sdc->buf.pos = (int)sizeof(comp->sdc->buf.data);
+	memset(&b, 0, sizeof(b));
+	ok = (szx_build(comp, &b) == ERR_OK) && !b.fail;
+	comp->sdc->buf.pos = -1;
+	ok = ok && (loadSZX_buf(comp, b.data, b.len) == ERR_OK);
+	check("a card after a write: as it was", ok && (comp->sdc->buf.pos == (int)sizeof(comp->sdc->buf.data)));
+	sb_free(&b);
 	compDestroy(comp);
 }
 

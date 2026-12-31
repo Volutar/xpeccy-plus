@@ -1951,7 +1951,9 @@ static void ext_sdc_check(SDCard* c) {
 	if (c->argCnt > sizeof(c->arg)) c->argCnt = 0;
 	if ((c->state == SDC_WAIT) && (c->argCnt < 1)) c->state = SDC_FREE;
 	if ((c->respPos > sizeof(c->resp)) || (c->respCnt > sizeof(c->resp) - c->respPos)) c->respPos = c->respCnt = 0;
-	if ((c->buf.pos < -1) || (c->buf.pos >= (int)sizeof(c->buf.data))) c->buf.pos = -1;
+	// a block written leaves its place past the last byte until the next one: kept, the sum has it
+	const int most = (int)sizeof(c->buf.data) - (((c->state == SDC_READ) || (c->state == SDC_WRITE)) ? 1 : 0);
+	if ((c->buf.pos < -1) || (c->buf.pos > most)) c->buf.pos = -1;
 	if ((c->out.len < 0) || (c->out.len > (int)sizeof(c->out.data)) || (c->out.pos < 0) || (c->out.pos > c->out.len))
 		c->out.pos = c->out.len = 0;
 }

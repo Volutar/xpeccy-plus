@@ -1855,6 +1855,7 @@ int xm_ram_size(std::string id, int* mask) {
 // machine and written to the config in its place. With neither, the window asks.
 // The firmware runs before the first instruction, after this.
 static std::string nextAside;		// the card the Next's own stands in for ("" none)
+static int nextLock = 0;		// ...and its lock switch, which a folder card clears
 static std::string nextIn;		// the Next's own card, while it is in the slot
 static bool nextWants = false;		// nothing to start from: the window asks for a card
 
@@ -1900,6 +1901,8 @@ int xm_next_user_lock() {
 	Computer* comp = conf.zx;
 	if (xm_next_none_in()) return noneLock;
 	if (xm_next_launch_in()) return launchLock;
+	// one switch in the config for the two: on for either is on
+	if (xm_next_own_in() && !nextAside.empty()) return nextLock || comp->sdc->lock;
 	npOwnConf own;		// a guest's, not the host's it has for the session
 	return np_sync_own(&own) ? own.lock[0] : comp->sdc->lock;
 }
@@ -1908,6 +1911,7 @@ void xm_next_user_lock_set(int lock) {
 	SDCard* sdc = conf.zx->sdc;
 	if (xm_next_none_in()) noneLock = lock;
 	if (xm_next_launch_in()) launchLock = lock;
+	else if (xm_next_own_in() && !nextAside.empty()) nextLock = lock;
 	else if (!sdc->mem) sdcSetLock(sdc, lock);	// an empty slot too: a card put in takes it
 }
 
@@ -1964,7 +1968,9 @@ static void xm_next_card_back() {
 		return;
 	}
 	if (!xm_next_own_in()) return;
+	const bool user = !nextAside.empty();
 	sdc_mount_later(conf.zx->sdc, QString::fromLocal8Bit(nextAside.c_str()));
+	if (user) sdcSetLock(conf.zx->sdc, nextLock);
 	nextAside.clear();
 	nextIn.clear();
 }
@@ -1988,6 +1994,7 @@ void xm_next_card(bool force) {
 		return;
 	}
 	nextAside = comp->sdc->image ? comp->sdc->image : "";
+	nextLock = comp->sdc->lock;
 	if (!nextAside.empty() && !force)
 		comp->msg = (char*)" no System/Next, ZX Next card put in ";
 	sdc_mount(comp->sdc, own);
