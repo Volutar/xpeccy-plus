@@ -1905,9 +1905,10 @@ int xm_next_user_lock() {
 }
 
 void xm_next_user_lock_set(int lock) {
+	SDCard* sdc = conf.zx->sdc;
 	if (xm_next_none_in()) noneLock = lock;
-	else if (xm_next_launch_in()) launchLock = lock;
-	else sdcSetLock(conf.zx->sdc, lock);
+	if (xm_next_launch_in()) launchLock = lock;
+	else if (!sdc->mem) sdcSetLock(sdc, lock);	// an empty slot too: a card put in takes it
 }
 
 bool xm_next_launch(const QString& what, const QString& base, const QString& sub, const QString& subName, const QString* only, int* entries,

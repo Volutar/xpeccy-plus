@@ -2007,18 +2007,13 @@ void SetupWin::fillPages() {
 	bootFile = QString::fromUtf8(conf.bootFile.c_str());
 	showBoot();
 	setRFIndex(cbFlpInterleave, flp_get_interleave());
-	Floppy* flp = comp->dif->flp[0];
-		a80box->setChecked(flp->trk80);
-		adsbox->setChecked(flp->doubleSide);
-	flp = comp->dif->flp[1];
-		b80box->setChecked(flp->trk80);
-		bdsbox->setChecked(flp->doubleSide);
-	flp = comp->dif->flp[2];
-		c80box->setChecked(flp->trk80);
-		cdsbox->setChecked(flp->doubleSide);
-	flp = comp->dif->flp[3];
-		d80box->setChecked(flp->trk80);
-		ddsbox->setChecked(flp->doubleSide);
+	QCheckBox* trk80[4] = {a80box, b80box, c80box, d80box};
+	QCheckBox* sides[4] = {adsbox, bdsbox, cdsbox, ddsbox};
+	for (int i = 0; i < 4; i++) {
+		const int kind = flp_own_kind(comp->dif->flp[i]);	// not a netplay host's
+		trk80[i]->setChecked(kind & FLP_80);
+		sides[i]->setChecked(kind & FLP_DS);
+	}
 	for (int i = 0; i < 4; i++)
 		setRFIndex(cbDrvSnd[i], ds_code(conf.snd.drive.drv[i]));
 // hdd
@@ -2584,11 +2579,9 @@ void SetupWin::applyGlobal(bool pagesOwn) {
 		QCheckBox* ds[4] = {adsbox, bdsbox, cdsbox, ddsbox};
 		for (int i = 0; i < 4; i++) {
 			Floppy* flp = comp->dif->flp[i];
-			const int t80 = trk80[i]->isChecked() ? 1 : 0, sides = ds[i]->isChecked() ? 1 : 0;
-			// a session's host's drive, changed here: the user's own now
-			if ((t80 != (int)flp->trk80) || (sides != (int)flp->doubleSide)) flp->own = FLP_OWN_LIVE;
-			flp->trk80 = t80;
-			flp->doubleSide = sides;
+			const int kind = (trk80[i]->isChecked() ? FLP_80 : 0) | (ds[i]->isChecked() ? FLP_DS : 0);
+			// what was changed, no more: a netplay host's disk may still be in a drive of its kind
+			flp_user_kind(flp, (kind ^ flp_own_kind(flp)) & (FLP_80 | FLP_DS), kind);
 		}
 // hdd
 		comp->ide->master->type = getRFIData(hm_type);

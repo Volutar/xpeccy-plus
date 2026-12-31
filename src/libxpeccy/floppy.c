@@ -584,6 +584,13 @@ void flp_set_kind(Floppy* flp, int kind) {
 	flp->protect = (kind & FLP_RO) ? 1 : 0;
 }
 
+void flp_user_kind(Floppy* flp, int mask, int kind) {
+	if (mask & FLP_80) flp->trk80 = (kind & FLP_80) ? 1 : 0;
+	if (mask & FLP_DS) flp->doubleSide = (kind & FLP_DS) ? 1 : 0;
+	if (mask & FLP_RO) flp->protect = (kind & FLP_RO) ? 1 : 0;
+	flp->ownKind = (flp->ownKind & ~mask) | (kind & mask);
+}
+
 void flp_own_keep(Floppy* flp) {
 	flp->ownKind = flp_own_kind(flp);
 	flp->own = FLP_OWN_HELD;

@@ -1077,6 +1077,10 @@ static void drives(void) {
 	flp_own_keep(flp);
 	flp_own_end(flp);
 	check("a second session: the user's own still kept", flp_own_kind(flp) == FLP_RO);
+	flp_user_kind(flp, FLP_DS, FLP_DS);
+	check("one setting changed: only that one", flp->trk80 && (flp_own_kind(flp) == (FLP_RO | FLP_DS)));
+	flp_user_kind(flp, FLP_DS | FLP_RO, FLP_RO);
+	check("the tab too, the host's disk in", flp->protect && (flp_own_kind(flp) == FLP_RO));
 	flp_set_kind(disk, flp_own_kind(flp));
 	flp_take_disk(flp, disk);
 	check("another disk in: the user's own", !flp->trk80 && !flp->doubleSide && flp->protect);

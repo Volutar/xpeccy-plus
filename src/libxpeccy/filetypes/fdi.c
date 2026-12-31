@@ -118,9 +118,9 @@ int fdi_read(Floppy* flp, const char* name) {
 				diskFormImageTrack(flp, (trk << 1) + head, trkImg, sec);
 			}
 		}
-		flp->protect = hd.wp ? 1 : 0;
 		flp->cyls = hd.cyls;
 		flp_insert(flp, name);
+		flp->protect = hd.wp ? 1 : 0;	// after: it may set the drive's own back
 	}
 	//for (i = 0; i < 256; i++) if (trkImg[i].data) free(trkImg[i].data);
 	fclose(file);

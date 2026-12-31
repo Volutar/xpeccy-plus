@@ -128,6 +128,7 @@ void flp_own_keep(Floppy*);
 void flp_own_end(Floppy*);
 int flp_own_kind(const Floppy*);	// the user's own drive: FLP_80 | FLP_DS | FLP_RO
 void flp_set_kind(Floppy*, int kind);
+void flp_user_kind(Floppy*, int mask, int kind);	// the user sets the bits of mask, in the drive and in their own
 void flpDestroy(Floppy*);
 
 void flp_set_path(Floppy*, const char*);

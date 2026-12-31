@@ -211,6 +211,8 @@
   the config has the user's own: ok
   over, the host's disk in: the host's: ok
   a second session: the user's own still kept: ok
+  one setting changed: only that one: ok
+  the tab too, the host's disk in: ok
   another disk in: the user's own: ok
   the host's disk out: the user's own: ok
   over with no disk in: the user's own: ok
