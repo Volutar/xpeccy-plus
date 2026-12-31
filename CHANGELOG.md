@@ -123,8 +123,9 @@ before that point is upstream's history and is not repeated here.
   from there.
 - **Text fields in tool windows**, such as the Watcher's: Ctrl+C, Ctrl+Left and the other editing
   keys now work on the text, even if they are also hotkeys.
-- **Smaller downloads**: the manual's pictures are stored once, not once per language. Development
-  builds no longer include the manual: their Help > Manual opens the latest one on the web.
+- **Smaller downloads**: the Windows packages are about 6 MB smaller, because the manual's pictures
+  are stored once, not once per language. Development builds no longer include the manual: their
+  Help > Manual opens the latest one on the web.
 - **Debugger**: a small number, as in `LD HL,#0000`, is no longer shown as the name of a ROM routine.
 
 ### Fixed
