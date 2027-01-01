@@ -12,6 +12,8 @@
 #include "xcore/npsync.h"
 #include "xcore/npwire.h"
 #include "xcore/serial.h"
+#include "xcore/sysnext.h"
+#include "xcore/vfat_scan.h"
 #include "xcore/vscalers.h"
 #include "xcore/cheats.h"
 #include "xgui/netplaywin.h"
@@ -26,6 +28,20 @@
 
 #define NP_PAUSE_WAIT_MS	10000	// a request for a pause unanswered this long is turned down
 #define NP_PAUSE_AGAIN_MS	30000	// a guest turned down asks again this much later
+#define NP_OWN_MS		10000	// a guest's own System/Next is read this long at most, then the host is asked
+#define NP_OWN_STUCK_MS		12000	// ...and the host is asked by then even if the read hangs
+
+// a guest's look for the host's card in its own System/Next
+struct netOwnLook {
+	std::atomic<bool> stop{false};
+	npcOwn own;			// the worker's till it is done
+	// the newest STATE's, whose lack is asked for after
+	int peer = 0;
+	uint32_t serial = 0;
+	npcManifest m;
+	std::vector<uint32_t> want;
+	qint64 since = 0;
+};
 
 static QString net_path(const npPeerInfo& p) {
 	if (p.state != NP_PEER_UP) return "connecting";
@@ -434,18 +450,14 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 				return;
 			}
 			if (!in) {
-				if (++netCardWants > NPC_WANT_MAX) {
-					netLeaveSaying("Left the session. The host's SD card arrived incomplete");
-					return;
-				}
-				xlog(XLG_NET, XLL_WARN, "netplay: %i parts of the host's SD card lacking: asked again", (int)want.size());
-				np_sync_card_want(peer, st.cardSerial, want);
+				if (!netOwnStart(peer, st.cardSerial, st.cardMap, want)) netCardAsk(peer, st.cardSerial, want);
 				return;
 			}
 			netCardWants = 0;
 			made->ro = st.cardMap.ro;	// the lock switch comes with the SZX
 			card.reset(made);
 		}
+		netOwnStop();
 		// the frames on a guess put right on the machine they ran on, and no frame more before
 		// the STATE goes in: the lock is let go only for a switch of machines (the old one's go),
 		// and no frame runs meanwhile
@@ -519,6 +531,64 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 	}
 }
 
+// guest: the host sends the machine again with these parts of its card
+void MainWin::netCardAsk(int peer, uint32_t serial, const std::vector<uint32_t>& want) {
+	if (++netCardWants > NPC_WANT_MAX) {
+		netLeaveSaying("Left the session. The host's SD card arrived incomplete");
+		return;
+	}
+	xlog(XLG_NET, XLL_WARN, "netplay: %i parts of the host's SD card lacking: asked again", (int)want.size());
+	np_sync_card_want(peer, serial, want);
+}
+
+// false: nothing to look in, or looked already
+bool MainWin::netOwnStart(int peer, uint32_t serial, const npcManifest& m, const std::vector<uint32_t>& want) {
+	if (!netOwn) {
+		if (netOwnLooked) return false;
+		netOwnLooked = true;
+		const QStringList dirs = sn_system_here();
+		if (dirs.isEmpty()) return false;
+		auto look = std::make_shared<netOwnLook>();
+		look->since = QDateTime::currentMSecsSinceEpoch();
+		netOwn = look;
+		mediaThread([look, dirs, m, want]() {
+			std::vector<uint32_t> left = want;
+			auto stop = [look]() {return look->stop || (QDateTime::currentMSecsSinceEpoch() - look->since > NP_OWN_MS);};
+			for (const QString& dir : dirs) {
+				if (left.empty() || stop()) break;
+				vFat* vf = vfat_scan_base(dir, m.sectors);
+				npc_own_find(m, &left, vf, stop, &look->own);
+				vfat_free(vf);
+			}
+		}, [this, look]() {netOwnEnd(look, true);});
+		QTimer::singleShot(NP_OWN_STUCK_MS, this, [this, look]() {netOwnEnd(look, false);});
+	}
+	// another STATE while it goes on: that one's lack is asked for
+	netOwn->peer = peer;
+	netOwn->serial = serial;
+	netOwn->m = m;
+	netOwn->want = want;
+	netMachineComing();
+	return true;
+}
+
+// done: its worker is through, what it found can be taken
+void MainWin::netOwnEnd(const std::shared_ptr<netOwnLook>& look, bool done) {
+	if (netOwn != look) return;		// stopped, or asked already
+	netOwnStop();
+	const int lacked = (int)look->want.size();
+	const int found = done ? npc_own_put(look->m, &look->want, &look->own) : 0;
+	xlog(XLG_NET, XLL_INFO, "netplay: %i of %i parts of the host's SD card from this side's System/Next (%lld ms)", found, lacked,
+		QDateTime::currentMSecsSinceEpoch() - look->since);
+	netMachineComing();
+	netCardAsk(look->peer, look->serial, look->want);
+}
+
+void MainWin::netOwnStop() {
+	if (netOwn) netOwn->stop = true;
+	netOwn.reset();
+}
+
 // guest: a part of the host's SD card, or the head before them; the transfer shown as it goes
 // (four times a second), and the wait for the machine not taken for a host gone quiet
 void MainWin::netCardIn(const std::vector<uint8_t>& msg) {
@@ -586,6 +656,7 @@ void MainWin::netCardOutShow(const npStatus& st) {
 
 // A guest out of the session on its own, told why (logged too) in a box that holds nothing up
 void MainWin::netLeaveSaying(const QString& text) {
+	netOwnStop();
 	// plain np_leave: a reason would be "lost" and hold the host
 	np_sync_end(conf.zx);
 	np_leave();
@@ -803,6 +874,7 @@ void MainWin::netUpdate() {
 	if (grabMice && !np_sync_mouse_mine()) mouseGrabOff();	// the mouse went to another player
 	// parts of a card that came for a link now gone go too, with or without a STATE
 	if ((st.role != NP_ROLE_GUEST) || (st.state != NP_UP)) {
+		netOwnStop();
 		npc_guest_drop();
 		osdLog.drop(OSDT_CARD);
 	}
@@ -814,6 +886,8 @@ void MainWin::netUpdate() {
 		netHelloFor = st.attempt;
 		netCardWants = -1;		// the first STATE has the card's list alone: its ask is not counted
 		npc_guest_drop();		// parts of a link before this one
+		netOwnStop();
+		netOwnLooked = false;
 		netSendHello();
 	}
 	np_sync_card_ahead(st.role == NP_ROLE_HOST);		// the card read for a guest before one comes

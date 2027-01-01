@@ -975,6 +975,14 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		qint64 netCardSaidAt = 0;
 		qint64 netCardHeadAt = 0;		// guest: the card's head came (ms), 0 none on its way
 		int netCardWants = 0;
+		// guest: this side's own System/Next read for the parts of the host's card it holds too
+		// (npc_own_find), once a link; the ask for the rest waits for it
+		std::shared_ptr<struct netOwnLook> netOwn;
+		bool netOwnLooked = false;
+		bool netOwnStart(int peer, uint32_t serial, const npcManifest& m, const std::vector<uint32_t>& want);
+		void netOwnEnd(const std::shared_ptr<struct netOwnLook>& look, bool done);
+		void netOwnStop();
+		void netCardAsk(int peer, uint32_t serial, const std::vector<uint32_t>& want);
 		QMap<int, npCardSent> netCardOut;	// host: the card on its way to each guest
 		QMap<int, uint32_t> netCardOutSeen;	// ...by which sending, once shown
 		QMap<int, qint64> netCardOutAt;		// ...since when (ms)

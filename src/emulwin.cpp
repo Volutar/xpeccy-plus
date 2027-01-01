@@ -1289,6 +1289,7 @@ MainWin::~MainWin() {
 	rawMouse(false);
 	delete snowBox;		// its end stops the snow: while this window is whole
 	closeServer();		// a bench ends with no closeEvent
+	netOwnStop();
 	cleanupGL();
 }
 

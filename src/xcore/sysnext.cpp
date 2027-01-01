@@ -259,6 +259,22 @@ QString sn_system_dir(QString* err, const std::string& mac) {
 	return QString();
 }
 
+QStringList sn_system_here(const std::string& mac) {
+	QStringList res;
+	const QString own = sn_own_release(mac);
+	foreach(QFileInfo inf, QDir(sn_system_root()).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+		const QString dir = sn_system_root() + "/" + inf.fileName();
+		if (!sn_system_ready(dir)) continue;
+		if (inf.fileName() == own) res.prepend(dir);
+		else res.append(dir);
+	}
+	if (!conf.path.nextSystem.empty()) {
+		const QString dir = QString::fromLocal8Bit(conf.path.nextSystem.c_str());
+		if (sn_has_rom(dir)) res.prepend(dir);
+	}
+	return res;
+}
+
 // where a folder of the settings really is, asked every time (a junction may be repointed)
 static QString sn_real_of(const std::string& path) {
 	return vfat_real_dir(QString::fromLocal8Bit(path.c_str()));
