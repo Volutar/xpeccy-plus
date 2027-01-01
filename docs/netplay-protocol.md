@@ -208,12 +208,13 @@ and sends a guest only the parts whose hash differs from what it last sent it. W
 reads the card ahead, a part at a time between frames, and keeps each part's hash and deflated
 bytes until the machine writes to it; a guest let in waits for that (15 s at most), so its
 STATE holds the game for no more than the parts written since. A guest's first STATE of a link
-names the parts and sends none: the guest takes what it has and asks (`CARDWANT`) for the
-rest, an ask not counted below. The guest holds
+names the parts and sends none: the guest takes what it has, its own System/Next's parts too
+(below), and asks (`CARDWANT`) for the rest, an ask not counted below. The guest holds
 the card in memory: its writes go there and are thrown away with the session, and writes past
 what it holds at most (`CARD`) make it leave saying why. It makes the
 card from the parts that came, the parts of the card it holds now that hash alike, those of
-this card kept from a STATE it could not take, and those in its cache; one that lacks parts asks for them (`CARDWANT`)
+this card kept from a STATE it could not take, those in its cache and those of its own
+System/Next; one that lacks parts asks for them (`CARDWANT`)
 and waits for the next STATE, three times running at most, then leaves saying the card did not
 come whole. Its own card is set aside, back with its next machine; its Write Protect is the
 host's for the session.
@@ -224,6 +225,22 @@ checked out against a STATE's hash, the least recently used gone past 1 GB. A fi
 by the hash a STATE names, inflated to the part's length at most and hashed again; one that is
 not what its name says is deleted. Nothing of it is sent: the host learns only which of its
 parts the guest lacks.
+
+A program's own card is made of System/Next and the program's folder, and since 2027.2 in a way
+that gives System/Next the same sectors on every computer and with any program, so a guest with the
+same release has most of the card already. On such a card System/Next's folders and files take
+their clusters first, the program's after them; System/Next's are dated 2000-01-01 00:00, the
+program's as they are; and a file or folder of System/Next with a dot first in its name is left
+out. After a link's first STATE, a guest whose cache lacks parts makes the same volume of its own
+System/Next with no program on it, as big as the STATE says the card is, and reads the parts it
+lacks there. It looks in the folder of `--next-system` and in the releases unpacked in its
+`next-system`, unpacks and downloads nothing, and uses no name or place the host sent: a part is
+taken by its hash alone, so a changed file or another release only means that more is asked for.
+Eight parts running that are not the host's end the look. It
+asks for the rest when it is through, after 10 s at most; a STATE that comes meanwhile is the one
+it asks about. What it asks for tells the host whether it has that release. With a build before
+2027.2 on either side, or a card from a snapshot saved by one, which keeps the older layout, the
+card goes as before.
 
 - `INPUT` (1), a datagram every frame end: `[frame 4][sum frame 4][sum 8][lead 2][afford][acks n]{[slot][known
   to 4]}[runs n]{[slot][first 4][count]{[length varint][record]}}` - where the sender stands, a
