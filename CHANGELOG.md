@@ -9,6 +9,10 @@ before that point is upstream's history and is not repeated here.
 
 ## Unreleased
 
+### Fixed
+
+- **Integer Scale with a bezel**: the picture no longer gets smaller when you make the window bigger.
+
 ## 2027.1 - 2027-01-01
 
 ### Added

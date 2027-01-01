@@ -679,6 +679,8 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void grabPicture();
 		QRect picRect();
 		QSize devSize();
+		QSize barsRound();
+		void setBezelMost();
 		void refitPicture();
 		QImage readBack(const QRect&);
 

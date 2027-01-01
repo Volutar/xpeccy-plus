@@ -5,6 +5,7 @@
 #include "vscalers.h"
 
 #include <QApplication>
+#include <QMargins>
 #include <QScreen>
 #include <QDebug>
 
@@ -168,14 +169,19 @@ QSize vid_room(int fullscreen) {
 	return fullscreenSize;
 }
 
+// the most whole device pixels a dot that `crop` fits at
+static int whole_step(const vCoord& crop, int devW, int devH, double xscale) {
+	return (int)std::floor(std::min(devH / (double)crop.y, devW / (crop.x * xscale)) + 1e-6);
+}
+
 // Where the frame lands inside the window. In a window that is a whole number
 // of pixels per dot, so a dot is never split. Fullscreen, and a window of
 // another size - maximized, snapped, dragged - fit the picture to the room
 // there is instead, keeping its shape: at a screen's resolution, and through
 // a shader, a whole zoom is not worth the black bars it leaves. 'ignore aspect
 // ratio' stretches it to fill. 'integer scale' keeps a fitted picture to whole
-// pixels too, the largest number that fits.
-vidFit vid_fit(Video* vid, int mode, const QSize& room, int zoom, int keepRatio, int intScale, int fillBorder,
+// pixels too (step).
+vidFit vid_fit(Video* vid, int mode, const QSize& room, int zoom, int keepRatio, int step, int fillBorder,
 	double xscale, double dpr) {
 	vidFit f;
 	f.crop = vid_crop_size(vid, mode);		// the frame the border size asks for
@@ -194,31 +200,27 @@ vidFit vid_fit(Video* vid, int mode, const QSize& room, int zoom, int keepRatio,
 	} else {
 		f.roomW = room.width();
 		f.roomH = room.height();
-		// the most whole device pixels a dot the border size's frame fits at; 0 below 1:1, fitted as without
 		f.devW = int(f.roomW * dpr + 0.5);
 		f.devH = int(f.roomH * dpr + 0.5);
-		int k = 0;
-		if (keepRatio && intScale)
-			k = (int)std::floor(std::min(f.devH / (double)f.crop.y, f.devW / (f.crop.x * xscale)) + 1e-6);
-		if (k > 0) {
+		if (step > 0) {
 			// room on both sides: the border first grows both ways, then the scale steps up
 			if (fillBorder) {
 				f.widen = 1;
-				f.wideW = (int)std::ceil(f.devW / (k * xscale) - 1e-6);
-				f.wideH = (int)std::ceil(f.devH / (double)k - 1e-6);
+				f.wideW = (int)std::ceil(f.devW / (step * xscale) - 1e-6);
+				f.wideH = (int)std::ceil(f.devH / (double)step - 1e-6);
 				f.crop = vid_widen_size(vid, mode, f.wideW, f.wideH);
 			}
-			f.pw = (int)(f.crop.x * k * xscale + 0.5);
-			f.ph = f.crop.y * k;
+			f.pw = (int)(f.crop.x * step * xscale + 0.5);
+			f.ph = f.crop.y * step;
 			f.px = (f.devW - f.pw) / 2;
 			f.py = (f.devH - f.ph) / 2;
 			exact = 1;
-			f.kx = k * xscale / dpr;
-			f.ky = k / dpr;
+			f.kx = step * xscale / dpr;
+			f.ky = step / dpr;
 			f.w = (int)(f.pw / dpr + 0.5);
 			f.h = (int)(f.ph / dpr + 0.5);
 			// whole window pixels per dot too, at 100 and 200 percent
-			const double z = k / dpr;
+			const double z = step / dpr;
 			f.zoom = (std::fabs(z - std::floor(z + 0.5)) < 1e-6) ? (int)std::floor(z + 0.5) : 0;
 		} else if (keepRatio) {
 			// The height sets the scale in a room wider than the picture, the
@@ -273,6 +275,41 @@ bool vid_bezel_room() {
 	return (bezelM[0] + bezelM[1] + bezelM[2] + bezelM[3]) > 0.0;
 }
 
+// two sides of a cabinet cut to the room beside the picture, each by its share
+template<typename T> static void cab_cut(T& a, T& b, T room) {
+	room = std::max(T(0), room);
+	if (a + b <= room) return;
+	a = T(double(a) * room / (a + b));
+	b = room - a;
+}
+
+// The cabinet round a w x h picture in the window of its size, whole pixels. m: left,
+// right, top, bottom in heights of `tall`; most, if valid: the window no bigger than that,
+// the cabinet past its edges as with Zoom
+static QMargins cab_margins(const double (&m)[4], int w, int h, double tall, const QSize& most) {
+	int left = int(m[0] * tall + 0.5);
+	int right = int(m[1] * tall + 0.5);
+	int top = int(m[2] * tall + 0.5);
+	int bottom = int(m[3] * tall + 0.5);
+	if (most.isValid()) {
+		cab_cut(left, right, most.width() - w);
+		cab_cut(top, bottom, most.height() - h);
+	}
+	return QMargins(left, top, right, bottom);
+}
+
+// Integer Scale with a cabinet: the largest step, k or less, whose own window fits the room.
+// Its parts are rounded apart, so it may be up to two pixels over: the cabinet loses them.
+static int cab_step(int k, const vCoord& crop, const double (&m)[4], const QSize& room, int zoom, double xscale, double dpr) {
+	for (; k > 0; k--) {
+		const double tall = crop.y * k / dpr;
+		const QSize pic(int(crop.x * k * xscale / dpr), int(tall));
+		const QSize own = pic.grownBy(cab_margins(m, pic.width(), pic.height(), tall, (k <= zoom * dpr + 1e-6) ? bezelMost : QSize()));
+		if ((own.width() <= room.width() + 2) && (own.height() <= room.height() + 2)) break;
+	}
+	return k;
+}
+
 // vid_fit() with the cabinet in use round the picture (vid_set_bezel_margins; Zoom and
 // Full width as conf has them): the room is the cabinet's too.
 // A cabinet stands around the picture whole: a fitted picture is made smaller by its
@@ -302,56 +339,48 @@ vidFit vid_fit_cab(Video* vid, int mode, const QSize& room, int zoom, int keepRa
 	const double mr = std::min(bezelM[1], capX) * tall;
 	const double mt = std::max(0.0, std::min(bezelM[2], capY) * tall - past);
 	const double mb = std::max(0.0, std::min(bezelM[3], capY) * tall - past);
+	const double margins[4] = {ml, mr, mt, mb};
 	const bool cab = (ml + mr + mt + mb) > 0.0;
 	QSize inner = room;
 	QRect glass;
 	double unit = 0.0;
 	const int devW = int(room.width() * dpr + 0.5);
 	const int devH = int(room.height() * dpr + 0.5);
+	// Integer Scale: the most that fits, 0 below 1:1 - fitted as without it
+	int step = (keepRatio && intScale && !room.isEmpty()) ? whole_step(crop, devW, devH, xscale) : 0;
 	if (cab && !room.isEmpty()) {
 		// the picture's height that lets the cabinet in: by the room's height, and by
 		// its width at the picture's shape
 		const double shape = crop.x * xscale / (double)std::max(crop.y, 1);
 		double h = room.height() / (1.0 + mt + mb);
 		if (keepRatio) h = std::min(h, room.width() / (shape + ml + mr));
+		step = cab_step(step, crop, margins, room, zoom, xscale, dpr);
+		h = std::max(h, crop.y * step / dpr);
 		if (vid_bezel_inside()) {
 			// the margins go by h, not by the picture: a border shown first makes it taller
 			const double base = h * dpr;
-			glass = QRect(int(ml * base + 0.5), int(mb * base + 0.5), 0, 0);
-			glass.setWidth(std::max(1, devW - glass.x() - int(mr * base + 0.5)));
-			glass.setHeight(std::max(1, devH - glass.y() - int(mt * base + 0.5)));
+			const QMargins side = cab_margins(margins, int(crop.x * step * xscale + 0.5), crop.y * step, base,
+				(step > 0) ? QSize(devW, devH) : QSize());
+			glass = QRect(side.left(), side.bottom(), std::max(1, devW - side.left() - side.right()),
+				std::max(1, devH - side.top() - side.bottom()));
 			// (logical pixels: over the glass where a border fills it anyway, else short of it)
 			const double up = fillBorder ? 1.0 - 1e-6 : 1e-6;
 			inner = QSize(std::max(1, int(glass.width() / dpr + up)), std::max(1, int(glass.height() / dpr + up)));
 			unit = base / 100.0;
+		} else if (step > 0) {
+			inner = QSize(std::max(1, room.width() - int(ml * h + 0.5) - int(mr * h + 0.5)), std::max(1, int(h)));
 		} else {
 			inner = QSize(std::max(1, int(room.width() - h * (ml + mr))), std::max(1, int(h)));
 		}
 	}
-	vidFit f = vid_fit(vid, mode, inner, zoom, keepRatio, intScale, fillBorder, xscale, dpr);
+	vidFit f = vid_fit(vid, mode, inner, zoom, keepRatio, step, fillBorder, xscale, dpr);
 	if (cab && room.isEmpty()) {
 		// the window is the cabinet's size
-		int left = int(ml * f.h + 0.5);
-		int right = int(mr * f.h + 0.5);
-		int top = int(mt * f.h + 0.5);
-		int bottom = int(mb * f.h + 0.5);
-		if (bezelMost.isValid()) {
-			// the window no bigger than the screen, the cabinet past its edges as with Zoom
-			const int roomX = std::max(0, bezelMost.width() - f.w);
-			const int roomY = std::max(0, bezelMost.height() - f.h);
-			if (left + right > roomX) {
-				left = int(double(left) * roomX / (left + right));
-				right = roomX - left;
-			}
-			if (top + bottom > roomY) {
-				top = int(double(top) * roomY / (top + bottom));
-				bottom = roomY - top;
-			}
-		}
-		f.roomW = f.w + left + right;
-		f.roomH = f.h + top + bottom;
-		f.x = left;
-		f.y = top;
+		const QMargins side = cab_margins(margins, f.w, f.h, f.h, bezelMost);
+		f.roomW = f.w + side.left() + side.right();
+		f.roomH = f.h + side.top() + side.bottom();
+		f.x = side.left();
+		f.y = side.top();
 		f.devW = int(f.roomW * dpr + 0.5);
 		f.devH = int(f.roomH * dpr + 0.5);
 		f.px = int(f.x * dpr + 0.5);
@@ -367,13 +396,22 @@ vidFit vid_fit_cab(Video* vid, int mode, const QSize& room, int zoom, int keepRa
 			f.px = glass.x() + int(std::floor((glass.width() - f.pw) / 2.0));
 			f.py = glass.y() + int(std::floor((glass.height() - f.ph) / 2.0));
 		} else {
-			const double left = ml * f.ph;
-			const double bottom = mb * f.ph;
-			f.px = int((f.devW - (f.pw + left + mr * f.ph)) / 2 + left + 0.5);
-			f.py = int((f.devH - (f.ph + bottom + mt * f.ph)) / 2 + bottom + 0.5);
+			double left = ml * f.ph;
+			double right = mr * f.ph;
+			double top = mt * f.ph;
+			double bottom = mb * f.ph;
+			if (step > 0) {
+				cab_cut(left, right, double(f.devW - f.pw));
+				cab_cut(top, bottom, double(f.devH - f.ph));
+			}
+			f.px = int((f.devW - (f.pw + left + right)) / 2 + left + 0.5);
+			f.py = int((f.devH - (f.ph + bottom + top)) / 2 + bottom + 0.5);
 		}
-		f.px = std::max(0, std::min(f.px, f.devW - f.pw));
-		f.py = std::max(0, std::min(f.py, f.devH - f.ph));
+		// (a whole step is in the room by now, or a border shown first is over it on both sides)
+		if (step <= 0) {
+			f.px = std::max(0, std::min(f.px, f.devW - f.pw));
+			f.py = std::max(0, std::min(f.py, f.devH - f.ph));
+		}
 		f.x = (int)std::floor(f.px / dpr + 0.5);
 		f.y = (int)std::floor((f.devH - f.py - f.ph) / dpr + 0.5);
 	}
@@ -397,7 +435,7 @@ void vid_upd_scale(const QSize& screenSize) {
 	QRect glass;
 	double unit = 0.0;		// drawUnit, where it is not the picture's own
 	// (pixel aspect: 1.0 on every zx)
-	vidFit f = vid_fit_cab(vid, vid->brdmode, vid_room(conf.vid.fullScreen), conf.vid.scale, conf.vid.keepRatio,
+	vidFit f = vid_fit_cab(vid, vid->brdmode, vid_room(conf.vid.fullScreen), conf.vid.fullScreen ? 0 : conf.vid.scale, conf.vid.keepRatio,
 		conf.vid.intScale, conf.vid.fillBorder, conf.zx->hw->xscale, fitDpr, &glass, &unit);
 	vid_upd_crop(vid);
 	if (f.widen) vid_widen_crop(vid, f.wideW, f.wideH);
