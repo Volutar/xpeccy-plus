@@ -283,7 +283,9 @@ all where the board keeps them. A 1 MB or 2 MB file sets the memory size of the
 
 ```
   byte  flags             b0: a folder, not an image; b1: the print at the end follows;
-                          b2: a program's own card - the path is System/Next, never written
+                          b2: a program's own card - the path is System/Next, never written;
+                          b3: on it, System/Next's files lie before the program's. Without it
+                          the card is made as builds before 2027.2 made it
   qword old print         0 with b1; without it, a print of every directory entry, not compared
   char  path[]            zero terminated
   byte  folders           how many follow (one at a time is put on a card)
