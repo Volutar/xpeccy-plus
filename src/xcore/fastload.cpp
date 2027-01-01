@@ -754,6 +754,20 @@ void fast_picture_frame(Computer* comp) {
 		}
 		return;
 	}
+	// run N stops on its last frame's picture too: that is drawn, or, begun undrawn before
+	// the run, made of the memory as it stands
+	const int left = run_left();
+	if ((left >= 0) && (left <= 2)) {
+		fs_release(vid);
+		if (!left && !drawn) {
+			if (!vid->nodraw) vid_set_nodraw(vid, 1);
+			vid_sweep(vid);
+			fp_swaps = bufSwaps;
+			vid_set_nodraw(vid, 0);		// the frame begun is drawn, for the next run
+		}
+		vid_set_nodraw_next(vid, 0);
+		return;
+	}
 	// Fast forward draws one frame in as many as it runs for one: the picture keeps
 	// the rate it has at normal speed, and the frames no one would see cost nothing
 	int ffwd = (conf.emu.tmode == XTM_FFWD) && (conf.emu.speed > 1.0);

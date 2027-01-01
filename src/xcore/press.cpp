@@ -251,7 +251,8 @@ void press_drop(Computer* comp) {
 	emu_unlock();
 }
 
-void press_frame(Computer* comp) {
+// end: a frame has ended, which the counts go by
+static void press_step(Computer* comp, bool end) {
 	if (prsList.empty()) return;
 	prsStep = true;
 	for (size_t i = 0; i < prsList.size();) {
@@ -259,7 +260,7 @@ void press_frame(Computer* comp) {
 		if (!h.down) {
 			press_put(comp, h.p, 1, prsList.size());
 			h.down = true;
-		} else if (h.up || (h.left && (--h.left <= 0))) {
+		} else if (h.up || (end && h.left && (--h.left <= 0))) {
 			xPress p = h.p;
 			prsList.erase(prsList.begin() + i);
 			press_put(comp, p, 0, prsList.size());
@@ -270,6 +271,14 @@ void press_frame(Computer* comp) {
 	prsStep = false;
 	if (prsDrop) press_drop(comp);
 	prsDrop = false;
+}
+
+void press_frame(Computer* comp) {
+	press_step(comp, true);
+}
+
+void press_start(Computer* comp) {
+	press_step(comp, false);
 }
 
 // A function key of the Next's stays up: to its board one pressed again is another press,

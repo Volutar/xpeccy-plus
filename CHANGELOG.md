@@ -18,6 +18,8 @@ before that point is upstream's history and is not repeated here.
   `release p`, and `joy up+fire` holds the joystick until the next `joy`. They work in the
   Console, in scripts and through the control port. These and the memory commands also take
   commas, as BASIC does: `poke 32768,5`.
+- **`run N`** runs N frames and pauses, so a script on the control port can play step by step, the
+  same every time.
 
 ### Fixed
 

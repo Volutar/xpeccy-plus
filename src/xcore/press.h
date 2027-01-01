@@ -40,6 +40,7 @@ void press_set(Computer*, xPress&, int down);
 // "joy", "joyb", or "all"
 QString press_add(Computer*, const QString& key, int frames);
 QString press_release(const QString& key);
+void press_start(Computer*);		// what waits for a frame end, now: a paused machine is about to run
 void press_frame(Computer*);		// the emulation's, at a frame end, before the session takes its input
 void press_drop(Computer*);		// all of them up and forgotten
 void press_again(Computer*);		// every key of the machine was let go of: the ones still held down again

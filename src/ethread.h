@@ -42,10 +42,12 @@ class xThread : public QThread {
 		void scrRequest();
 		void tapeSignal(int,int);
 		void s_tape_next();
+		void s_run_end();
 	private:
 		void run();
 		void emuCycle(Computer*);
 		void rzx_begin(Computer*);
+		void runEnd();
 		void rewindCheck(Computer*, int full);
 		int benchNp(Computer*, int total, int full, int bkInput, const char* shot);
 		int npReplayFrame(Computer*);
