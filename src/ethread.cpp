@@ -13,6 +13,7 @@
 #include "xcore/sound.h"
 #include "xcore/pacing.h"
 #include "xcore/autostart.h"
+#include "xcore/press.h"
 #include "xcore/fastload.h"
 #include "xcore/rzxseek.h"
 #include "xcore/rzxrecord.h"
@@ -1459,25 +1460,14 @@ static DWORD WINAPI bench_prof_thread(LPVOID p) {
 #endif
 
 // --bench-keys "F:keys[/N],...": pressed at frame F counted from the start of
-// the bench, held N frames (4). keys are matrix names as autostart types them,
-// '_' for space; "joy:" or "joyb:" and joystick rows as a .pad names them (up,
-// fire2...) joined by '+' are the two joysticks, "nmi" is the NMI button, and
-// "pc:" and a keymap name (UP, F1) is a PC key, scancodes and all; "turbo" is the
-// board's turbo switch, one step on; "reset" is the plain reset (the Reset
-// button), "power" the Hard Reset. "sN:" first: slot N's in the netplay peer
-// (--bench-np), else slot 0's.
-enum {BK_KEYS = 0, BK_JOY, BK_JOYB, BK_NMI, BK_PC, BK_POWER, BK_RESET, BK_TURBO};
-
-typedef struct benchKey {
+// the bench, held N frames (4); keys as press_parse() reads them. "sN:" first:
+// slot N's in the netplay peer (--bench-np), else slot 0's.
+struct benchKey : xPress {
 	int at = 0;
-	int hold = 4;
-	int kind = BK_KEYS;
-	int mask = 0;		// XJ_* for a joystick
-	int id = 0;		// the key id of a PC key
+	int hold = PRESS_HOLD;
 	int state = 0;		// 0: waiting, 1: down, 2: done
 	int slot = 0;		// the netplay slot pressing it
-	std::string keys;
-} benchKey;
+};
 
 static std::vector<benchKey> bkList;
 
@@ -1504,70 +1494,12 @@ static void bench_keys_parse(const char* spec) {
 			k.hold = atoi(key.c_str() + sl + 1);
 			key = key.substr(0, sl);
 		}
-		if (key == "nmi") {
-			k.kind = BK_NMI;
-		} else if (key == "power") {
-			k.kind = BK_POWER;
-		} else if (key == "reset") {
-			k.kind = BK_RESET;
-		} else if (key == "turbo") {
-			k.kind = BK_TURBO;
-		} else if (!key.compare(0, 3, "pc:")) {
-			k.kind = BK_PC;
-			k.id = getKeyIdByName(key.substr(3).c_str());
-		} else if (!key.compare(0, 4, "joy:") || !key.compare(0, 5, "joyb:")) {
-			k.kind = (key[3] == 'b') ? BK_JOYB : BK_JOY;
-			std::string rows = key.substr(key.find(':') + 1) + "+";
-			size_t p = 0, q;
-			while ((q = rows.find('+', p)) != std::string::npos) {
-				k.mask |= pad_role_bit(rows.substr(p, q - p).c_str());
-				p = q + 1;
-			}
-		} else {
-			for (size_t i = 0; i < key.size(); i++)
-				if (key[i] == '_') key[i] = ' ';
-			k.keys = key;
-		}
+		static_cast<xPress&>(k) = press_parse(key);
 		bkList.push_back(k);
 	}
 }
 
-static void bench_key_set(Computer* comp, benchKey& k, int press) {
-	switch (k.kind) {
-		case BK_JOY:
-		case BK_JOYB: {
-			Joystick* joy = (k.kind == BK_JOYB) ? comp->joyb : comp->joy;
-			if (np_active()) x_joy(comp, joy, k.mask, press);
-			else if (press) joyPress(joy, k.mask);
-			else joyRelease(joy, k.mask);
-			break;
-		}
-		case BK_NMI:
-			if (np_active()) np_in_nmi(press);
-			else comp_irq(press ? IRQ_NMI : IRQ_NMI_UP, comp);
-			break;
-		case BK_POWER:		// the machine's buttons are the host's in a session
-			if (press && !np_sync_guest()) xm_power_cycle();	// the Hard Reset: this thread is the emulation's
-			break;
-		case BK_RESET:
-			if (press && !np_sync_guest()) x_user_reset(comp, RES_DEFAULT);	// as the Reset button
-			break;
-		case BK_TURBO:
-			if (press && (comp->turboCount > 1) && !np_sync_guest())
-				xm_turbo_step(comp, (xm_turbo_index(comp) + 1) % comp->turboCount);
-			break;
-		case BK_PC: {
-			keyEntry ent = getKeyEntry(k.id);
-			x_key(comp, &ent, press);
-			break;
-		}
-		default:
-			autostart_key(comp, k.keys.c_str(), press);
-			break;
-	}
-}
-
-// kinds: a mask of 1 << BK_*. In a netplay session the input goes in at the frame
+// kinds: a mask of 1 << PRS_*. In a netplay session the input goes in at the frame
 // end (np_frame_source), the resets and the turbo between the cycles as ever; slot:
 // only that slot's (the peer's), -1 all
 static void bench_keys_step(Computer* comp, int frame, int kinds = ~0, int slot = -1) {
@@ -1575,11 +1507,11 @@ static void bench_keys_step(Computer* comp, int frame, int kinds = ~0, int slot 
 		if (!(kinds & (1 << k.kind))) continue;
 		if ((slot >= 0) && (k.slot != slot)) continue;
 		if ((k.state == 0) && (frame >= k.at)) {
-			bench_key_set(comp, k, 1);
+			press_set(comp, k, 1);
 			k.state = 1;
 		}
 		if ((k.state == 1) && (frame >= k.at + k.hold)) {
-			bench_key_set(comp, k, 0);
+			press_set(comp, k, 0);
 			k.state = 2;
 		}
 	}
@@ -1596,7 +1528,7 @@ int np_test_keys(const char* spec) {
 }
 
 void np_test_keys_step(Computer* comp, int frame) {
-	bench_keys_step(comp, frame, (1 << BK_KEYS) | (1 << BK_JOY) | (1 << BK_JOYB) | (1 << BK_PC));
+	bench_keys_step(comp, frame, (1 << PRS_KEYS) | (1 << PRS_JOY) | (1 << PRS_JOYB) | (1 << PRS_PC));
 }
 
 // Between the bench's cycles: whoever waits for the machine (DeZog's server) gets
@@ -1804,7 +1736,7 @@ int xThread::bench(int frames, int skip, int full, int hash, const char* prof, c
 	int fk = f0;			// --bench-keys counts from here
 	bench_keys_parse(benchKeys);
 	// in a netplay session the input is pressed as a player's, in at the frame end
-	const int bkInput = (1 << BK_KEYS) | (1 << BK_JOY) | (1 << BK_JOYB) | (1 << BK_NMI) | (1 << BK_PC);
+	const int bkInput = (1 << PRS_KEYS) | (1 << PRS_JOY) | (1 << PRS_JOYB) | (1 << PRS_NMI) | (1 << PRS_PC);
 	const int bkLoop = np_active() ? ~bkInput : ~0;
 	if (np_active())
 		np_frame_source = [fk, bkInput](Computer* c, int, int) {bench_keys_step(c, conf.vid.fcount - fk, bkInput);};
