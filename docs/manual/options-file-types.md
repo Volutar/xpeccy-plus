@@ -7,7 +7,8 @@
 
 Here you choose what opening a tape or a disk does - run it, mount it, or ask - and whether
 the media in the drives come back at the next start. The table shows which machine each
-kind of file opens on.
+kind of file opens on. **Open with Xpeccy+...** chooses which files open in Xpeccy+ when you
+double-click them.
 
 ```{index} machine; switched by a file, Opened on, Run opened media, Mount opened media, Remember mounted media, Save changes automatically, Offer cheats
 ```
@@ -79,3 +80,40 @@ the very same ROM:
   have it.
 
 A machine of your own counts by its hardware, whatever ROM files it has.
+
+## Open with Xpeccy+
+
+```{index} Open with Xpeccy+, double-click a file, file associations, default program; for a file
+```
+
+![The Open with Xpeccy+ window](images/options-openwith.png)
+
+**Open with Xpeccy+...** on the **File types** page of **Options** makes your files open in
+Xpeccy+ when you double-click them, on Windows and Linux. Tick the formats and press **OK** or
+**Apply**. It needs no administrator rights and changes nothing for other users of the computer.
+
+- **Opens with now** - the program that opens the format today.
+- **Select all** - ticks every format except the last group: many other programs use files with
+  those extensions too, so tick them one by one if you want them.
+- **Clear all** - clears every tick. After **OK**, each format goes back to the other program it
+  had before.
+
+If Xpeccy+ is already running, the file opens there: see
+[Single instance](options-application.md#single-instance).
+
+If you move the Xpeccy+ folder or the AppImage, your files would still look for it in the old
+place. Start Xpeccy+ once from the new place, and it asks whether to open them with this copy.
+
+### Windows
+
+- **Windows will ask** - you have opened this format with another program before, so Windows asks
+  which one to use the next time you double-click such a file. Choose Xpeccy+ and **Always**.
+- **your choice in Windows** - you chose a program for this format in Windows yourself. Only you
+  can change that: tick the format, press **Apply**, then **Windows settings...**, and choose
+  Xpeccy+ there.
+
+### macOS
+
+There is no such window on macOS. Xpeccy+ opens its formats if no other program does. To change
+the program for a format, select a file in Finder, choose **File > Get Info**, pick Xpeccy+
+under **Open with** and press **Change All...**.

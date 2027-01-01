@@ -9,6 +9,12 @@ before that point is upstream's history and is not repeated here.
 
 ## Unreleased
 
+### Added
+
+- **Open with Xpeccy+**: choose which files open in Xpeccy+ when you double-click them, in
+  Options > File types (Windows and Linux).
+- **macOS**: Finder offers Xpeccy+ for `.szx`, `.nex`, `.snx` and `.pok` files too.
+
 ### Fixed
 
 - **Integer Scale with a bezel**: the picture no longer gets smaller when you make the window bigger.

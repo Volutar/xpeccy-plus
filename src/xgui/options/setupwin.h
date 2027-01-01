@@ -27,6 +27,7 @@
 #include "opt_hotkeytab.h"
 #include "opt_paledit.h"
 #include "opt_filetypes.h"
+#include "opt_fileassoc.h"
 
 #include "ui_rsedit.h"
 #include "ui_setupwin.h"

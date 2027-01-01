@@ -200,7 +200,7 @@ elseif(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
 elseif(${CMAKE_SYSTEM_NAME} MATCHES "Windows")
 
 	set(CPACK_GENERATOR "ZIP")
-	set(LIBRARIES ${LIBRARIES} winmm.dll dwmapi.dll uxtheme dxgi ws2_32 iphlpapi cfgmgr32)
+	set(LIBRARIES ${LIBRARIES} winmm.dll dwmapi.dll uxtheme shlwapi dxgi ws2_32 iphlpapi cfgmgr32)
 	set(INC_PATHS $ENV{INCLUDE} $ENV{PATH})
 	set(LIB_PATHS $ENV{LIBPATH} $ENV{PATH})
 
@@ -684,6 +684,9 @@ elseif(${CMAKE_SYSTEM_NAME} MATCHES "Linux")
 		)
 	endforeach()
 	install(FILES ${CMAKE_SOURCE_DIR}/${PROJECT_NAME}.desktop DESTINATION share/applications)
+	# the formats shared-mime-info does not know, or not in every version
+	install(FILES ${CMAKE_SOURCE_DIR}/packaging/xpeccy-plus-mime.xml DESTINATION share/mime/packages
+		RENAME ${PROJECT_NAME}.xml)
 	install(FILES
 		${CMAKE_SOURCE_DIR}/LICENSE_eng
 		${CMAKE_SOURCE_DIR}/LICENSE_rus

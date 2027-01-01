@@ -750,9 +750,11 @@ int main(int ac,char** av) {
 	}
 #endif
 	xApp app(ac,av,true);
+	bool plain;		// nothing asked for on the command line, and the usual settings
 	// files for the copy already running: before the sound, the pads and OpenGL are touched
 	{
 		const xSingleArgs want = single_args(app.arguments().mid(1));
+		plain = !want.own && want.confdir.isEmpty() && want.files.isEmpty();
 		const std::string dir = conf_dir(want.confdir.isEmpty() ? NULL : want.confdir.toLocal8Bit().constData());
 		if (single_start(want, QString::fromLocal8Bit(dir.c_str()), conf_dir_single(dir))) return 0;
 	}
@@ -1661,9 +1663,11 @@ int main(int ac,char** av) {
 		// once the start has settled; only when due, never on a first start
 		conf.upd.off = noUpd;
 		if (!noUpd) QTimer::singleShot(6000, &mwin, [&mwin]() {upd_auto(&mwin);});
-		QTimer::singleShot(500, &mwin, [&mwin, updFrom]() {
+		QTimer::singleShot(500, &mwin, [&mwin, updFrom, plain]() {
 			upd_report(&mwin);
 			if (!updFrom.isEmpty()) upd_from_file(&mwin, updFrom);
+			// a script has no one to answer, and a copy with settings of its own is not the one files open with
+			else if (plain) fa_ask_gone(&mwin);
 		});
 //		mwin.blockSignals(false);
 		app.exec();

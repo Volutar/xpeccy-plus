@@ -1439,6 +1439,13 @@ SetupWin::SetupWin(QWidget* par):QDialog(par) {
 	ftdef->setToolTip("Every format back to Auto");
 	connect(ftdef, &QPushButton::released, ftbox, [this]() {ftbox->defaults();});
 	QHBoxLayout* ftbtn = new QHBoxLayout;
+	if (fa_able()) {
+		QPushButton* ftopen = new QPushButton(tr("Open with Xpeccy+..."));
+		ftopen->setObjectName("openWith");		// for the manual's picture
+		ftopen->setToolTip("Choose which files open in Xpeccy+\nwhen you double-click them");
+		connect(ftopen, &QPushButton::released, this, [this]() {(new xFileAssocWin(this))->open();});
+		ftbtn->addWidget(ftopen);
+	}
 	ftbtn->addStretch(1);
 	ftbtn->addWidget(ftdef);
 	ftlay->addLayout(ftbtn);

@@ -347,9 +347,24 @@ def fetch(name, src, media):
     (media / name).write_bytes(data)
 
 
+# the program keeps which files open with it here, not where Windows looks: the picture shows
+# none of your programs and changes nothing of yours
+TYPES_KEY = "Software\\XpeccyPlusShots"
+
+
+def drop_types_key():
+    if os.name == "nt":
+        subprocess.run(["reg", "delete", "HKCU\\" + TYPES_KEY, "/f"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 def shoot(src, name, exe):
+    os.environ["XPECCY_FILE_TYPES_KEY"] = TYPES_KEY     # Windows
+    drop_types_key()
     spec = json.loads((src / "shots" / f"{name}.json").read_text(encoding="utf-8"))
     with tempfile.TemporaryDirectory() as tmp:
+        if os.name != "nt":
+            for var in ("XDG_CONFIG_HOME", "XDG_DATA_HOME"):
+                os.environ[var] = str(Path(tmp) / var)
         cfg = Path(tmp) / "config"
         shutil.copytree(exe.parent / "config", cfg)
         # {media}: the tape and disk of shots/make_media.py, made afresh for each shot.
@@ -443,6 +458,7 @@ def shoot(src, name, exe):
                 svc.terminate()
                 svc.wait()
             time.sleep(0.5)     # the files are let go of with the process
+            drop_types_key()
             shutil.rmtree(media, ignore_errors=True)
         from PIL import Image
         img = annotate(Image.open(raw).convert("RGBA"), frames, crop,
