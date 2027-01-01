@@ -123,7 +123,10 @@ ends.
 The Next's SD card comes over: the card of a program the host opened, System/Next, or the
 host's own card, an image or a folder, up to 256 MB of files (the image itself up to 4 GB). Joining then
 takes longer, as long as the connection needs for the card: a message on the picture shows
-how much of it has come, and the host's status bar shows it going out. Your side keeps the
+how much of it has come, and the host's status bar shows it going out. If the host opened a
+program and your side has the same System/Next release, unpacked the first time you opened a
+Next program, your side takes System/Next from there. Only the program's files and a few MB more
+come over then. This needs Xpeccy+ 2027.2 or later on both sides. Your side keeps the
 card's parts it got, up to 1 GB in the `netplay-cards` folder of its settings, the oldest
 going first: joining again with the same card brings only what changed. What the machine
 writes to the card on your side is never saved, and your own card comes back with your next
