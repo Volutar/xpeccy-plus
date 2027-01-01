@@ -1,5 +1,5 @@
 // Keys, joysticks and buttons pressed by name: --bench-keys, --np-keys, and the commands
-// key, joy and joyb
+// press, joy, joyb and release
 
 #pragma once
 
@@ -10,9 +10,9 @@
 
 enum {PRS_KEYS = 0, PRS_JOY, PRS_JOYB, PRS_NMI, PRS_PC, PRS_POWER, PRS_RESET, PRS_TURBO};
 
-#define PRESS_HOLD	4	// frames a press is held when none are given
+#define PRESS_HOLD	4	// frames --bench-keys holds a press when none are given
 #define PRESS_MAX	3000	// the most a command holds one: a minute
-#define PRESS_COUNT	16	// the commands' presses at once
+#define PRESS_COUNT	16	// keys and joysticks the commands hold at once
 
 struct xPress {
 	int kind = PRS_KEYS;
@@ -34,9 +34,13 @@ xPress press_parse(const std::string& key);
 void press_set(Computer*, xPress&, int down);
 
 // The commands' presses, all under emu_lock: each goes down at the machine's next frame end
-// and up that many frame ends later, whatever the speed; paused, the count stands.
-// press_add: why it cannot be pressed, empty when it will be
+// and up that many frame ends later, whatever the speed, or with 0 when it is let go of;
+// paused, the count stands. A joystick's new press takes the place of its last.
+// Both say why not, empty when it will be. press_release: keys as press_parse() takes them,
+// "joy", "joyb", or "all"
 QString press_add(Computer*, const QString& key, int frames);
+QString press_release(const QString& key);
+void press_start(Computer*);		// what waits for a frame end, now: a paused machine is about to run
 void press_frame(Computer*);		// the emulation's, at a frame end, before the session takes its input
 void press_drop(Computer*);		// all of them up and forgotten
 void press_again(Computer*);		// every key of the machine was let go of: the ones still held down again

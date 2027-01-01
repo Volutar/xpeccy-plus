@@ -37,6 +37,7 @@ extern QString asm_labels(const QString&);
 #define MOUNT_WAIT_MS	30000
 #define START_MS	3000		// images named at the start are in by then
 #define PORT_SAVE_MS	500		// a program at the port sets many at once: one save for them
+#define RUN_MAX		100000		// frames of one run
 #define CON_ROWS	500		// what one command may fill the Console with
 #define LIST_VALUES	24		// more names found than this: no values beside them
 
@@ -107,6 +108,8 @@ struct xCommands {
 	static void overclock(const xCmdCall& c);
 	static void toggle(const xCmdCall& c);
 	static void press(const xCmdCall& c);
+	static void release(const xCmdCall& c);
+	static void run(const xCmdCall& c);
 	static void exec(const xCmdCall& c);
 	static void help(const xCmdCall& c);
 	static void info(const xCmdCall& c);
@@ -241,19 +244,123 @@ static void machine_write(bool touch, F run) {
 	emu_unlock();
 }
 
-// key KEYS [N], joy ROWS [N], joyb ROWS [N]. The frames are decimal at the port too
+// a number of frames, decimal at the port too; 0: none there
+static bool read_frames(const xCmdCall& c, int i, int most, int* res) {
+	*res = 0;
+	if (c.prm.size() <= i) return true;
+	bool ok = false;
+	const int n = c.prm[i].toInt(&ok);
+	if (ok && (c.prm.size() == i + 1) && (n >= 1) && (n <= most)) {
+		*res = n;
+		return true;
+	}
+	c.fail(QString("%0: the number of frames is 1 to %1").arg(c.prm.mid(i).join(' ')).arg(most));
+	return false;
+}
+
+// press KEYS [N], joy ROWS [N], joyb ROWS [N]; joy none
 void xCommands::press(const xCmdCall& c) {
-	int frames = PRESS_HOLD;
-	bool ok = (c.prm.size() < 4);
-	if (ok && (c.prm.size() == 3)) frames = c.prm[2].toInt(&ok);
-	if (!ok || (frames < 1) || (frames > PRESS_MAX)) {
-		c.fail(QString("%0: the number of frames is 1 to %1").arg(c.prm.mid(2).join(' ')).arg(PRESS_MAX));
+	int frames;
+	if (!read_frames(c, 2, PRESS_MAX, &frames)) return;
+	const bool key = (c.name == "press");
+	const bool none = !key && (c.prm[1] == "none");
+	if (none && frames) {
+		c.fail(QString("%0 none takes no number of frames").arg(c.name));
 		return;
 	}
+	QString why;
 	emu_lock();
-	const QString why = press_add(c.comp, (c.name == "key") ? c.prm[1] : c.name + ":" + c.prm[1], frames);
+	if (none) press_release(c.name);
+	else why = press_add(c.comp, key ? c.prm[1] : c.name + ":" + c.prm[1], frames);
 	emu_unlock();
 	if (!why.isEmpty()) c.fail(why);
+}
+
+void xCommands::release(const xCmdCall& c) {
+	QStringList why;
+	emu_lock();
+	for (const QString& key : c.prm.mid(1)) why << press_release(key);
+	emu_unlock();
+	for (const QString& text : why)
+		if (!text.isEmpty()) c.fail(text);
+}
+
+// run N. A script's next line does not wait for it
+void xCommands::run(const xCmdCall& c) {
+	int frames;
+	if (!read_frames(c, 1, RUN_MAX, &frames)) return;
+	const QString why = ((c.from == CMD_SCRIPT) || (c.from == CMD_LINE)) ? QString("run works only in the Console and on the control port")
+		: c.win->runStart(frames, c.put);
+	if (!why.isEmpty()) c.fail(why);
+}
+
+// what keeps the machine from running on, whoever asks: not a menu or a dialog, which closes
+static QString run_held() {
+	if (np_sync_on()) return QString("A netplay session is on");
+	if (pause_has(PR_NETLOST)) return QString("The netplay game is over");
+	if (pause_has(PR_DEBUG)) return QString("The Debugger has stopped the machine");
+	if (pause_has(PR_DEZOG)) return QString("DeZog has stopped the machine");
+	if (pause_has(PR_VIEW)) return QString("A picture is shown over the machine");
+	if (pause_has(PR_OPTS)) return QString("The Options window is open");
+	if (pause_has(PR_FOCUS)) return QString("The machine is paused while another program is in front");
+	return QString();
+}
+
+QString MainWin::runStart(int frames, const xCmdPut& put) {
+	if (frameRun.on) return QString("Another run is not over yet");
+	const QString why = run_held();
+	if (!why.isEmpty()) return why;
+	frameRun.on = true;
+	frameRun.frames = frames;
+	frameRun.put = put;
+	emu_lock();
+	if (conf.emu.pause) press_start(conf.zx);	// down from its first frame on
+	run_start(frames);
+	const int fast = conf.emu.fast;		// a pause ends Fast Mode, a run's does not
+	pause(false, PR_PAUSE);
+	conf.emu.fast = fast;
+	emu_unlock();
+	frameRun.watch.start();
+	return QString();
+}
+
+// the user's pause, which leaves Fast Mode on
+void MainWin::runPause() {
+	const int fast = conf.emu.fast;
+	pause(true, PR_PAUSE);
+	conf.emu.fast = fast;
+}
+
+void MainWin::runEnded() {
+	if (!frameRun.on || (run_left() >= 0)) return;
+	if (pause_has(PR_PAUSE)) runPause();		// the thread has: the window's own part of it
+	runOver(QString());
+}
+
+void MainWin::runWatch() {
+	QString why = run_held();
+	if (why.isEmpty() && pause_has(PR_PAUSE)) why = QString("The machine was paused");
+	if (why.isEmpty()) return;
+	emu_lock();
+	const int left = run_left();		// -1: over meanwhile, its signal is on the way
+	if (left >= 0) run_stop();
+	emu_unlock();
+	if (left < 0) return;
+	if (!np_sync_on() && !pause_has(PR_DEZOG)) runPause();		// DeZog's Continue lifts its own pause only
+	runOver(QString("%0. The run ended after %1 of %2 frames").arg(why).arg(frameRun.frames - left).arg(frameRun.frames));
+}
+
+void MainWin::runOver(const QString& why) {
+	frameRun.on = false;
+	frameRun.watch.stop();
+	const xCmdPut put = frameRun.put;
+	const QPointer<QTcpSocket> sock = frameRun.sock;
+	frameRun.put = nullptr;
+	frameRun.sock = nullptr;
+	if (!why.isEmpty() && put) put(why, OSDL_ERROR);
+	if (!sock) return;
+	if (sock->isOpen()) sock->write("> ");
+	portRead(sock, true);
 }
 
 // A name out of a script may be anyone's, as one in a Debugger session: no shortcut, no device, and
@@ -614,6 +721,7 @@ const std::vector<xCommand>& xCommands::all() {
 		{"overclock", "", "[N]", "Run the CPU N times faster", 0, 0, overclock},
 		{"pause", "", "", "Pause the machine", 0, 0, [](const xCmdCall& c) {c.win->pause(true, PR_PAUSE);}},
 		{"cont", "unpause", "", "Resume after a pause", 0, 0, [](const xCmdCall& c) {c.win->pause(false, PR_PAUSE);}},
+		{"run", "", "N", "Run N frames and pause", 1, 0, run},
 		{"step", "", "", "Run one instruction", 0, CMF_WRITE | CMF_RUNS, [](const xCmdCall& c) {emit c.win->s_step();}},
 		{"toggle", "", "NAME", "Switch a yes/no setting, or the pause", 1, 0, toggle},
 		{"cpu", "", "", "Show the CPU's name", 0, 0, [](const xCmdCall& c) {c.say(c.comp->cpu->core->name);}},
@@ -649,9 +757,10 @@ const std::vector<xCommand>& xCommands::all() {
 		{"dump", "", "ADR [ROWS]", "Show memory, 16 bytes per row", 1, CMF_OLD | CMF_COMMA, dump},
 		{"disasm", "", "ADR [ROWS]", "Show memory as instructions", 1, CMF_OLD | CMF_COMMA, disasm},
 		{"asm", "", "ADR INSTRUCTION", "Write an instruction to memory", 2, CMF_OLD | CMF_WRITE, assemble},
-		{"key", "", "KEYS [N]", "Hold keys for N frames (4 by default)", 1, CMF_COMMA, press},
-		{"joy", "", "BUTTONS [N]", "Hold joystick buttons, such as up+fire, for N frames (4 by default)", 1, CMF_COMMA, press},
-		{"joyb", "", "BUTTONS [N]", "Hold the second joystick's buttons for N frames (4 by default)", 1, CMF_COMMA, press},
+		{"press", "", "KEYS [N]", "Hold keys for N frames, or until release", 1, CMF_COMMA, press},
+		{"release", "", "KEYS...", "Let go of keys that commands hold (all for everything)", 1, CMF_COMMA, release},
+		{"joy", "", "BUTTONS [N]", "Hold joystick buttons, such as up+fire, for N frames, or until the next joy", 1, CMF_COMMA, press},
+		{"joyb", "", "BUTTONS [N]", "Hold the second joystick's buttons for N frames, or until the next joyb", 1, CMF_COMMA, press},
 		{"exec", "", "FILE", "Run the commands in a text file", 1, CMF_TEXT, exec},
 		{"clear", "", "", "Empty the Console", 0, 0, [](const xCmdCall& c) {c.win->osdLog.clear();}},
 		{"exit", "", "", "Close the Console", 0, 0, [](const xCmdCall& c) {if (c.win->consoleDown()) c.win->conToggle();}},

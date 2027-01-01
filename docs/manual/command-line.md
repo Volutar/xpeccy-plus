@@ -275,7 +275,7 @@ More options for such a run:
 The value of `--bench-keys` is a list separated by commas. Each item is `FRAME:KEYS` or
 `FRAME:KEYS/N`: the keys are pressed on that frame of the run and held for N frames, or 4
 if N is not given. The keys have the names the
-[`key` command](console-commands.md#keys-and-joysticks) takes, `nmi` and `pc:F1` among them, and
+[`press` command](console-commands.md#keys-and-joysticks) takes, `nmi` and `pc:F1` among them, and
 those of one item are pressed together. `joy:` followed by joystick directions and buttons, such
 as `joy:up+fire`, holds them on the joystick, and `joyb:` does the same on the second joystick.
 

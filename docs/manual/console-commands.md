@@ -11,8 +11,8 @@ These are the names the [Console](tools.md#console) knows. The
 - `""` stands for an empty text.
 - Names can be typed in capital or small letters.
 - A bezel, a shader, a palette or a style can go without its file extension.
-- The memory commands except `asm`, and also `setreg`, `key`, `joy` and `joyb`, take a comma
-  between the values too, as BASIC does: `poke 32768,5`.
+- The memory commands except `asm`, and also `setreg`, `press`, `release`, `joy` and `joyb`, take a
+  comma between the values too, as BASIC does: `poke 32768,5`.
 
 ## Files with commands
 
@@ -65,6 +65,7 @@ The control port changes no settings while the Options window is open.
 | `overclock [N]` | Run the CPU N times faster |
 | `pause` | Pause the machine |
 | `cont` | Resume after a pause |
+| `run N` | Run N frames and pause |
 | `step` | Run one instruction |
 | `toggle NAME` | Switch a yes/no setting, or the pause |
 | `cpu` | Show the CPU's name |
@@ -79,9 +80,10 @@ The control port changes no settings while the Options window is open.
 | `dump ADR [ROWS]` | Show memory, 16 bytes per row |
 | `disasm ADR [ROWS]` | Show memory as instructions |
 | `asm ADR INSTRUCTION` | Write an instruction to memory |
-| `key KEYS [N]` | Hold keys for N frames (4 by default) |
-| `joy BUTTONS [N]` | Hold joystick buttons, such as up+fire, for N frames (4 by default) |
-| `joyb BUTTONS [N]` | Hold the second joystick's buttons for N frames (4 by default) |
+| `press KEYS [N]` | Hold keys for N frames, or until release |
+| `release KEYS...` | Let go of keys that commands hold (all for everything) |
+| `joy BUTTONS [N]` | Hold joystick buttons, such as up+fire, for N frames, or until the next joy |
+| `joyb BUTTONS [N]` | Hold the second joystick's buttons for N frames, or until the next joyb |
 | `exec FILE` | Run the commands in a text file |
 | `clear` | Empty the Console |
 | `exit` | Close the Console |
@@ -96,37 +98,78 @@ sign is hex.
 
 ## Keys and joysticks
 
-```{index} key, joy, joyb, scripts; keys and joysticks
+```{index} press, release, joy, joyb, scripts; keys and joysticks
 ```
 
-`key`, `joy` and `joyb` press keys and the joysticks for a script, or for you in the Console.
-`N` is how long to hold them, in frames of the machine, from 1 to 3000, always a decimal number.
-Without it, they are held for 4 frames.
+`press`, `joy` and `joyb` hold keys and joystick buttons for a script, or for you in the Console.
+With a number, they are held for that many frames of the machine, from 1 to 3000. Without one,
+they are held until you let go of them. The number is always decimal.
 
-```
-key p 5
-key C1
-joy up+fire 10
-```
+| For example | What it does |
+|---|---|
+| `press p 5` | holds P for 5 frames |
+| `press o` | holds O |
+| `release o` | lets go of O |
+| `release o p` | lets go of O and P |
+| `joy right+fire` | holds right and fire until the next `joy` |
+| `joy none` | lets go of the joystick |
+| `release all` | lets go of everything |
 
 - **Keys** are digits and small letters, `E` for Enter, `C` for Caps Shift, `S` for Symbol Shift
-  and `_` for Space. Those written together are pressed together: `C1` is Caps Shift and 1.
+  and `_` for Space. Those written together are pressed together, and each can be let go of on
+  its own: after `press SE`, `release E` leaves Symbol Shift down.
 - **The joystick** takes `up`, `down`, `left`, `right`, `fire` and `fire2` to `fire4`, joined by
-  `+`. A ZX Spectrum Next also has `x`, `y`, `z` and `mode`.
-- **The NMI button** is `key nmi`.
+  `+`. A ZX Spectrum Next also has `x`, `y`, `z` and `mode`. Each `joy` takes the place of the
+  one before it: after `joy right`, `joy right+fire` adds fire, and `joy right` lets go of it.
+- **The NMI button** is `press nmi 4`. Held longer, it can call the NMI again and again, as the
+  real button does.
 - **A key of the PC keyboard**, for a ZX Evolution or a ZX Spectrum Next, is `pc:` and its name
-  in the keyboard layout: `key pc:F1`, `key pc:UP`, `key pc:ENT`.
+  in the keyboard layout: `press pc:F1`, `press pc:UP`, `press pc:ENT`.
 
 A command does not wait for its keys to go up, so keys and a joystick can be held at once. The
 frames are the machine's: a press lasts as long in Fast Mode, and a pause stops the count. A
-reset, a snapshot, another machine or a rewind lets go of everything.
+reset, a snapshot, another machine or a rewind lets go of everything. A script that ends or loses
+its connection does not, so start a script with `release all`.
 
-The same key pressed again at once may look to the machine like one long press, so leave it some
-frames between two of them.
+`release` lets go only of what the commands hold, never of a key under your finger. The same key
+pressed again at once may look to the machine like one long press, so leave it some frames between
+two of them.
 
 The joystick has to be on in **Options > Machine**. In netplay these are your own keys and
-joystick, for a guest as well. What a guest holds stays down when the host resets the machine, and
-goes up when its frames are over.
+joystick, for a guest as well. What a guest holds stays down when the host resets the machine.
+
+## Running frame by frame
+
+```{index} run, scripts; frame by frame, scripts; control port
+```
+
+`run N` runs N frames of the machine, from 1 to 100000, and pauses it. On the control port the
+answer comes when the machine has stopped, so a script can press a key, run on, read the memory
+and decide what to do next:
+
+```
+release all
+run 1
+quick.save
+press o
+run 25
+dump 8000
+release o
+run 1
+```
+
+- The first `run 1` stops the machine at the end of a frame.
+- A key pressed while the machine is paused is down from the first frame of the run.
+- From the same snapshot, the same commands give the same result every time.
+- It runs at the speed that is set. Turn **Fast Mode** on for the fastest run: unlike other
+  pauses, `run` does not turn it off.
+- If you pause the machine or open the Options window, or if the Debugger stops it, the run ends,
+  says after how many frames, and leaves the machine paused. If DeZog stops it, the run ends too,
+  and DeZog's Continue runs the machine on.
+- It does not work in a netplay session, in a file run with `exec`, or with `--exec`.
+
+Each command on the control port ends with a new line. Several can be sent at once: they run one
+after another, and those after `run` wait for it. Keep the connection open until the last answer.
 
 ## Actions
 

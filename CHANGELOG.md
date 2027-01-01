@@ -14,9 +14,12 @@ before that point is upstream's history and is not repeated here.
 - **Open with Xpeccy+**: choose which files open in Xpeccy+ when you double-click them, in
   Options > File types (Windows and Linux).
 - **macOS**: Finder offers Xpeccy+ for `.szx`, `.nex`, `.snx` and `.pok` files too.
-- **Keys and joysticks by command**: `key p 5` holds P for 5 frames, `joy up+fire 10` the joystick,
-  in the Console, in scripts and through the control port. These and the memory commands also take
+- **Keys and joysticks by command**: `press p 5` holds P for 5 frames, `press p` until
+  `release p`, and `joy up+fire` holds the joystick until the next `joy`. They work in the
+  Console, in scripts and through the control port. These and the memory commands also take
   commas, as BASIC does: `poke 32768,5`.
+- **`run N`** runs N frames and pauses, so a script on the control port can play step by step, the
+  same every time.
 
 ### Fixed
 

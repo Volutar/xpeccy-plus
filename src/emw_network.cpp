@@ -96,10 +96,12 @@ void MainWin::closeServer() {
 }
 
 #define PORT_LINE_MS	10000		// a first line begun is to end in this
+#define PORT_LINE_MAX	0x100000	// the longest line of a client
 
 void MainWin::connected() {
 	QTcpSocket* sock = srv.nextPendingConnection();
 	clients.append(sock);
+	sock->setReadBufferSize(2 * PORT_LINE_MAX);	// sent on and on while a run goes: the rest waits there
 	QTimer* late = new QTimer(sock);
 	late->setObjectName("late");
 	late->setSingleShot(true);
@@ -130,9 +132,16 @@ static QWidget* port_widget(const QString& name) {
 }
 
 void MainWin::socketRead() {
+	QTcpSocket* sock = qobject_cast<QTcpSocket*>(sender());
+	if (sock) portRead(sock);
+}
+
+// The lines a client has sent, one by one; those after a run wait for it. more: a run of its
+// is over
+void MainWin::portRead(QTcpSocket* from, bool more) {
 	// a dialog or a menu a command opens runs a nested loop, which may close the server
-	QPointer<QTcpSocket> sock = qobject_cast<QTcpSocket*>(sender());
-	if (!sock) return;
+	QPointer<QTcpSocket> sock = from;
+	if ((frameRun.sock == from) || from->property("busy").toBool()) return;
 	xPortBusy busy(sock);
 	const bool known = sock->property("known").toBool();
 	QTimer* late = sock->findChild<QTimer*>("late");
@@ -142,7 +151,24 @@ void MainWin::socketRead() {
 		return;
 	}
 	late->stop();
-	QByteArray arr = sock->readAll();
+	bool any = more;
+	while (sock && sock->isOpen() && (frameRun.sock != sock)) {
+		if (sock->canReadLine()) {
+			any = true;
+			portLine(sock, sock->readLine());
+		} else if (!any && sock->bytesAvailable() && !sock->property("tail").toBool()) {
+			portLine(sock, sock->readAll());	// sent with no line end at all
+		} else {
+			break;
+		}
+	}
+	if (!sock || (frameRun.sock == sock)) return;
+	sock->setProperty("tail", sock->bytesAvailable() > 0);		// a line begun after others: its end is to come
+	if (sock->bytesAvailable() > PORT_LINE_MAX) sock->abort();
+}
+
+void MainWin::portLine(QPointer<QTcpSocket> sock, const QByteArray& arr) {
+	const bool known = sock->property("known").toBool();
 	if (!known && arr.contains(" HTTP/")) {		// an HTTP request line, whatever its method
 		xlog(XLG_NET, XLL_WARN, "control port: an HTTP request, closed");
 		sock->abort();
@@ -162,6 +188,7 @@ void MainWin::socketRead() {
 		sock->flush();
 	};
 	Computer* comp = conf.zx;
+	const bool ran = frameRun.on;
 	// and do something with this
 	if (com == "exit") {
 		sock->close();
@@ -791,6 +818,8 @@ void MainWin::socketRead() {
 		sock->write(out.toUtf8());
 	} else if (command(line, CMD_PORT, put)) {
 		// one of those the Console takes too
+		// answered when it is over; another command's dialog may have let another client start one
+		if (!ran && frameRun.on && !com.compare("run", Qt::CaseInsensitive)) frameRun.sock = sock;
 	} else if (!known) {
 		// the first thing it sent is no command: not a client of this port, nothing more is read
 		xlog(XLG_NET, XLL_WARN, "control port: a connection that does not start with a command, closed");
@@ -801,7 +830,7 @@ void MainWin::socketRead() {
 	}
 	if (!sock) return;
 	sock->setProperty("known", true);
-	if (sock->isOpen())
+	if (sock->isOpen() && (frameRun.sock != sock))
 		sock->write("> ");
 }
 

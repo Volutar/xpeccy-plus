@@ -1071,6 +1071,24 @@ long long xThread::haltRoom(Computer* comp) {
 	return nsPerSampleFixed - sndNsFixed;
 }
 
+static std::atomic<int> runLeft{-1};		// run N
+
+void run_start(int frames) {
+	runLeft = frames;
+}
+
+void run_stop() {
+	runLeft = -1;
+}
+
+int run_left() {
+	return runLeft;
+}
+
+static void run_frame() {
+	if (runLeft > 0) runLeft--;
+}
+
 void xThread::emuCycle(Computer* comp) {
 	int tm;
 	long long room;
@@ -1122,6 +1140,8 @@ void xThread::emuCycle(Computer* comp) {
 					stoodFrames++;
 					standIn();
 					press_frame(comp);
+					run_frame();
+					runEnd();
 				}
 				if (conf.emu.fast || (benchStop >= 0) || (conf.snd.need <= 0)) conf.snd.fill = 0;
 				continue;
@@ -1265,6 +1285,7 @@ void xThread::emuCycle(Computer* comp) {
 			ldc_frame();
 			autostart_frame(comp);
 			press_frame(comp);
+			run_frame();
 			np_frame_end(comp);		// a netplay session's input, the frame's typing in it
 			fastload_frame(comp);
 			rzx_seek_frame(comp);
@@ -1335,6 +1356,7 @@ void xThread::emuCycle(Computer* comp) {
 				pause_add(PR_TAPE);
 				emit s_tape_next();
 			}
+			runEnd();
 			// a machine slower than real time never pays its sound debt off: let
 			// whoever waits for the lock in at a frame end, or the window hangs
 			if (emuWaiters.load(std::memory_order_relaxed)) conf.snd.fill = 0;
@@ -1352,6 +1374,14 @@ void xThread::emuCycle(Computer* comp) {
 	vid_unlazy(comp->vid);
 	comp_brk_clear(comp);
 	if (brkskip) skipTick = comp->tickTotal;
+}
+
+// the frames are over: the machine stops at this frame end
+void xThread::runEnd() {
+	if (run_left() || np_sync_on()) return;		// a session has begun in it: MainWin::runWatch() ends it
+	run_stop();
+	pause_add(PR_PAUSE);
+	emit s_run_end();
 }
 
 // a recording opened since the last cycle starts playing here

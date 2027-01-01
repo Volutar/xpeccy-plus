@@ -1692,6 +1692,11 @@ static inline void pause_del(int msk) {
 static inline int pause_ends() {return __atomic_load_n(&conf.emu.pauseEnds, __ATOMIC_SEQ_CST);}
 static inline int pause_has(int msk) {return __atomic_load_n(&conf.emu.pause, __ATOMIC_SEQ_CST) & msk;}
 
+// run N: the machine pauses at its Nth frame end from now (xThread::runEnd)
+void run_start(int frames);		// under emu_lock, with run_stop
+void run_stop();
+int run_left();				// frames to go, -1: no run
+
 // Flash loading and edge detection are refinements of fast loading, on only with it
 static inline int tape_flash() { return conf.tape.fast && conf.tape.flash; }
 // what conf.emu.fastFps may be: 1..100 pictures a second, 30 for anything not a number

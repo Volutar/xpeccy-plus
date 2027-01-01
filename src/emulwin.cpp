@@ -1134,6 +1134,8 @@ MainWin::MainWin(QMainWindow* frm) {
 	frame->setWindowIcon(QGuiApplication::windowIcon());
 	setAcceptDrops(true);
 	// setAutoFillBackground(false);
+	frameRun.watch.setInterval(50);
+	connect(&frameRun.watch, &QTimer::timeout, this, &MainWin::runWatch);
 	cmdSave.setSingleShot(true);
 	connect(&cmdSave, &QTimer::timeout, this, [this]() {
 		if (cmdDirty && !varSave()) xlog(XLG_CONF, XLL_WARN, "the settings could not be written");

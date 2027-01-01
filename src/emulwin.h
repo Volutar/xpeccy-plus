@@ -450,6 +450,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void connected();
 		void disconnected();
 		void socketRead();
+		void runEnded();
 
 		void debugAction();
 		void frame_timer();
@@ -692,6 +693,20 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QTcpServer srv;
 		int portAsked = 0;		// the control port asked for, 0: off
 		QList<QTcpSocket*> clients;
+		void portRead(QTcpSocket*, bool more = false);
+		void portLine(QPointer<QTcpSocket>, const QByteArray&);
+
+		struct {
+			bool on = false;
+			int frames = 0;
+			xCmdPut put;			// of whoever asked
+			QPointer<QTcpSocket> sock;	// a client of the port: its prompt and its next lines wait
+			QTimer watch;			// for what stops the machine before the run is over
+		} frameRun;				// `run N`
+		QString runStart(int frames, const xCmdPut& put);	// why not, empty when it runs
+		void runWatch();
+		void runPause();
+		void runOver(const QString& why);
 
 		OsdLog osdLog;			// the messages and the console
 		QSet<int> conKeys;		// view_key() of the keys down that went to the console
