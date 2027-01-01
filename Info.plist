@@ -34,7 +34,7 @@
 	<string>public.app-category.productivity</string>
 	<!-- What Finder may open with this app. Without it "Open With" is a forced
 	     launch and the document arrives as an afterthought. The extensions that
-	     belong to no one in particular (rom, bin, img, wav) are marked
+	     belong to no one in particular (rom, bin, ima, img, wav) are marked
 	     Alternate so nothing else loses them to us. -->
 	<key>CFBundleDocumentTypes</key>
 	<array>
@@ -50,8 +50,6 @@
 				<string>tap</string>
 				<string>tzx</string>
 				<string>pzx</string>
-				<string>t64</string>
-				<string>cas</string>
 			</array>
 		</dict>
 		<dict>
@@ -70,8 +68,6 @@
 				<string>td0</string>
 				<string>dsk</string>
 				<string>hfe</string>
-				<string>bkd</string>
-				<string>ima</string>
 			</array>
 		</dict>
 		<dict>
@@ -85,26 +81,23 @@
 			<array>
 				<string>sna</string>
 				<string>z80</string>
+				<string>szx</string>
 				<string>spg</string>
-				<string>prg</string>
+				<string>nex</string>
+				<string>snx</string>
 				<string>rzx</string>
 			</array>
 		</dict>
 		<dict>
 			<key>CFBundleTypeName</key>
-			<string>Cartridge</string>
+			<string>Cheats</string>
 			<key>CFBundleTypeRole</key>
 			<string>Viewer</string>
 			<key>LSHandlerRank</key>
 			<string>Default</string>
 			<key>CFBundleTypeExtensions</key>
 			<array>
-				<string>gb</string>
-				<string>gbc</string>
-				<string>nes</string>
-				<string>mx1</string>
-				<string>mx2</string>
-				<string>rks</string>
+				<string>pok</string>
 			</array>
 		</dict>
 		<dict>
@@ -118,6 +111,7 @@
 			<array>
 				<string>rom</string>
 				<string>bin</string>
+				<string>ima</string>
 				<string>img</string>
 				<string>wav</string>
 			</array>
