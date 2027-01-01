@@ -76,7 +76,8 @@ enum {
 	CMF_OLD = 2,		// the port's since long: too few words are passed over there
 	CMF_HIDDEN = 4,		// not in help and Tab
 	CMF_TEXT = 8,		// what follows is typed as it is, whatever the keyboard's layout
-	CMF_RUNS = 16		// CMF_WRITE that only runs the machine: an RZX recording goes on
+	CMF_RUNS = 16,		// CMF_WRITE that only runs the machine: an RZX recording goes on
+	CMF_COMMA = 32		// a comma parts its words too, as in BASIC: poke 32768,5
 };
 
 struct xCommand {
@@ -623,34 +624,34 @@ const std::vector<xCommand>& xCommands::all() {
 			if (bad) c.fail("Wrong register name");
 			else c.say(QString::number(val, 16).toUpper());
 		}},
-		{"setreg", "", "REG N", "Set a register", 2, CMF_OLD | CMF_WRITE, [](const xCmdCall& c) {
+		{"setreg", "", "REG N", "Set a register", 2, CMF_OLD | CMF_WRITE | CMF_COMMA, [](const xCmdCall& c) {
 			int val;
 			if (!c.read(2, &val)) return;
 			if (!cpu_set_reg(c.comp->cpu, c.prm[1].toUpper().toLocal8Bit().data(), val)) c.fail("Wrong register name");
 		}},
 		{"eval", "", "EXPRESSION", "Calculate an expression, as in a breakpoint's condition", 1, CMF_OLD, eval},
-		{"poke", "memwr", "ADR N", "Write a byte", 2, CMF_OLD | CMF_WRITE, [](const xCmdCall& c) {
+		{"poke", "memwr", "ADR N", "Write a byte", 2, CMF_OLD | CMF_WRITE | CMF_COMMA, [](const xCmdCall& c) {
 			int adr, val;
 			if (c.read(1, &adr) && c.read(2, &val)) c.comp->hw->mwr(c.comp, adr, val & 0xff);
 		}},
-		{"pokew", "memwrw", "ADR N", "Write a word", 2, CMF_OLD | CMF_WRITE, [](const xCmdCall& c) {
+		{"pokew", "memwrw", "ADR N", "Write a word", 2, CMF_OLD | CMF_WRITE | CMF_COMMA, [](const xCmdCall& c) {
 			int adr, val;
 			if (!c.read(1, &adr) || !c.read(2, &val)) return;
 			c.comp->hw->mwr(c.comp, adr, val & 0xff);
 			c.comp->hw->mwr(c.comp, adr + 1, (val >> 8) & 0xff);
 		}},
-		{"memfill", "", "ADR COUNT N", "Fill memory with a byte", 3, CMF_OLD | CMF_WRITE, [](const xCmdCall& c) {
+		{"memfill", "", "ADR COUNT N", "Fill memory with a byte", 3, CMF_OLD | CMF_WRITE | CMF_COMMA, [](const xCmdCall& c) {
 			int adr, cnt, val;
 			if (!c.read(1, &adr) || !c.read(2, &cnt) || !c.read(3, &val)) return;
 			while (cnt-- > 0) c.comp->hw->mwr(c.comp, adr++, val);
 		}},
-		{"memcopy", "", "FROM COUNT TO", "Copy memory", 3, CMF_OLD | CMF_WRITE, memcopy},
-		{"dump", "", "ADR [ROWS]", "Show memory, 16 bytes per row", 1, CMF_OLD, dump},
-		{"disasm", "", "ADR [ROWS]", "Show memory as instructions", 1, CMF_OLD, disasm},
+		{"memcopy", "", "FROM COUNT TO", "Copy memory", 3, CMF_OLD | CMF_WRITE | CMF_COMMA, memcopy},
+		{"dump", "", "ADR [ROWS]", "Show memory, 16 bytes per row", 1, CMF_OLD | CMF_COMMA, dump},
+		{"disasm", "", "ADR [ROWS]", "Show memory as instructions", 1, CMF_OLD | CMF_COMMA, disasm},
 		{"asm", "", "ADR INSTRUCTION", "Write an instruction to memory", 2, CMF_OLD | CMF_WRITE, assemble},
-		{"key", "", "KEYS [N]", "Hold keys for N frames (4 by default)", 1, 0, press},
-		{"joy", "", "BUTTONS [N]", "Hold joystick buttons, such as up+fire, for N frames (4 by default)", 1, 0, press},
-		{"joyb", "", "BUTTONS [N]", "Hold the second joystick's buttons for N frames (4 by default)", 1, 0, press},
+		{"key", "", "KEYS [N]", "Hold keys for N frames (4 by default)", 1, CMF_COMMA, press},
+		{"joy", "", "BUTTONS [N]", "Hold joystick buttons, such as up+fire, for N frames (4 by default)", 1, CMF_COMMA, press},
+		{"joyb", "", "BUTTONS [N]", "Hold the second joystick's buttons for N frames (4 by default)", 1, CMF_COMMA, press},
 		{"exec", "", "FILE", "Run the commands in a text file", 1, CMF_TEXT, exec},
 		{"clear", "", "", "Empty the Console", 0, 0, [](const xCmdCall& c) {c.win->osdLog.clear();}},
 		{"exit", "", "", "Close the Console", 0, 0, [](const xCmdCall& c) {if (c.win->consoleDown()) c.win->conToggle();}},
@@ -663,6 +664,27 @@ const std::vector<xCommand>& xCommands::all() {
 		{"list-names", "", "", "", 0, CMF_HIDDEN, names},
 	};
 	return tab;
+}
+
+// Words parted by spaces or a comma. A comma with nothing before it or nothing after is a
+// word's own: the Robik has such a key. text: trimmed
+static QStringList comma_words(const QString& text) {
+	QStringList res;
+	QString word;
+	bool open = false;		// something stands before
+	for (int i = 0; i < text.size(); i++) {
+		const bool part = (text[i] == ',') && open && (i + 1 < text.size());
+		if (!part && (text[i] != ' ')) {
+			word += text[i];
+			open = true;
+			continue;
+		}
+		if (!word.isEmpty()) res << word;
+		word.clear();
+		if (part) open = false;
+	}
+	if (!word.isEmpty()) res << word;
+	return res;
 }
 
 const xCommand* xCommands::find(const QString& name) {
@@ -697,6 +719,7 @@ bool MainWin::command(const QString& line, int from, const xCmdPut& put) {
 	const xConVar* var = cmd ? nullptr : cv_find(c.name);
 	if (cmd) {
 		c.name = cmd->name;
+		if (cmd->flags & CMF_COMMA) c.prm = prm = QStringList(prm[0]) + comma_words(c.rest);
 		if ((cmd->flags & CMF_WRITE) && c.guest()) {
 			// said
 		} else if (prm.size() <= cmd->least) {
