@@ -377,7 +377,7 @@ static QByteArray host_zx(Computer* comp, keyEntry* kent) {
 // the grab under the same lock as the key: the profi's press reads it
 void MainWin::machineKey(Computer* comp, keyEntry* kent, bool down) {
 	bool grab = pckAct->isChecked();
-	x_key_grab(comp, kent, down, grab);
+	x_key_hand(comp, kent, down, grab);
 	// the virtual keyboard lights a combination's own key from it; a grabbed Profi
 	// presses its own xt layout instead
 	bool profi = grab && comp->keyb->core && (comp->keyb->core->id == KBD_PROFI);

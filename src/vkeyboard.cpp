@@ -947,7 +947,8 @@ void keyWindow::releaseAll() {
 
 // The Kempston's contacts as this window's keys want them: the one the left button holds
 // and the latched ones down, the others it pressed up. A contact down already (a gamepad
-// holds it) is not taken over, so it is never let go of from here.
+// holds it) is not taken over, so it is never let go of from here. One that only a command
+// holds is taken: the command lets go of its own, and this window's stays down.
 void keyWindow::syncJoy() {
 	if (!conf.zx || !conf.zx->joy) return;
 	Joystick* joy = conf.zx->joy;
@@ -956,7 +957,7 @@ void keyWindow::syncJoy() {
 	for (int n = 0; (n < keys.size()) && (n < latched.size()); n++) {
 		if (latched[n]) want |= keys[n].joy;
 	}
-	int down = want & ~joy->state;
+	int down = want & ~(joy->state & ~x_joy_script_only(conf.zx, joy));
 	int up = joyMine & ~want;
 	if (!down && !up) return;
 	emu_lock();

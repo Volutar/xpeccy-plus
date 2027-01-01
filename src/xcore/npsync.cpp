@@ -19,6 +19,7 @@
 #include "framelate.h"
 #include "../filer.h"
 #include "autostart.h"
+#include "press.h"
 #include "tapetrap.h"
 #include "rewind.h"
 #include "fastload.h"
@@ -81,6 +82,7 @@ static npInSlot npIn[NP_SLOTS + 1];	// the last: an observer's input, taken and 
 static int npInTo = 0;			// the slot np_in_* write to, under npInMx
 static int npHandsOff = 0;		// this side's hands reach no slot (a host that points or observes)
 static thread_local int npInMachine = 0;	// the autostart's keys on this thread: the slot's
+static thread_local int npInKept = 0;	// np_in_keep()
 
 // this side's input's slot: its own, or with none the last, dropped
 static int np_in_own() {
@@ -107,8 +109,19 @@ static void np_in_reset() {
 	npInTo = np_in_hands();
 }
 
+const npSlotRule* np_hands_rule() {
+	static const npSlotRule all = {1, {NPJ_J1, NPJ_J2}, 1, 1};
+	if (!np_active()) return &all;
+	const int s = np_in_hands();
+	return (s == NP_SLOTS) ? NULL : &npTable[s];
+}
+
 void np_in_machine(int on) {
 	npInMachine = on;
+}
+
+void np_in_keep(int on) {
+	npInKept = on;
 }
 
 static void np_in_slot(int slot) {
@@ -129,6 +142,7 @@ static void np_table_all(int n) {
 }
 
 void np_guards_on() {
+	if (!np_sync_guest()) press_drop(conf.zx);	// pressed in the machine, not in a slot
 	xspeed_modes_off();
 	rewind_want(0);
 	if (fastload_on) fprintf(stdout, "np: --bench-loops is off in a session\n");
@@ -157,22 +171,36 @@ void np_local_start(Computer* comp) {
 	xlog(XLG_INPUT, XLL_INFO, "netplay: a session of one, the input latched at the frame end");
 }
 
-// the same key: by its host key, or by what it presses when it stands for none (a
-// pad's Spectrum key, the virtual keyboard's: ENDKEY, the blank one)
-static bool np_same_key(const keyEntry* a, const keyEntry* b) {
-	if (a->key != b->key) return false;
-	if (a->key && (a->key != ENDKEY)) return true;
-	return !memcmp(a->zxKey, b->zxKey, sizeof(a->zxKey));
+// A key kept is down in the machine with no record to say so: the tracks are told, or a jump
+// would find it missing there and press it once more (np_in_put_right). One that went down
+// before the hold is in them already
+static void np_keep_track(const npInSlot& n, const keyEntry* ent, int flags) {
+	if ((npLocal < 0) || (npInTo != npLocal)) return;
+	auto same = [&](const keyEntry* e, int f) {return ((f & NPK_RAW) == (flags & NPK_RAW)) && key_same(e, ent);};
+	int more = 0;
+	for (const npHeldKey& k : n.keys) more += same(&k.ent, k.flags);
+	for (int i = 0; i < npTr[npLocal].keys; i++) more -= same(&npTr[npLocal].key[i], npTr[npLocal].flags[i]);
+	if (more <= 0) return;
+	static npRec r = {NULL, 0, 0};
+	npr_clear(&r);
+	npr_key(&r, ent, flags | NPK_DOWN);
+	npt_feed(&npTr[npLocal], r.data, r.len);
+	npt_feed(&npTrLag[npLocal], r.data, r.len);
 }
 
 static void np_key_event(const keyEntry* ent, int down, int raw, int grab) {
 	std::lock_guard<std::mutex> lk(npInMx);
 	npInSlot& n = npIn[npInMachine ? np_in_own() : npInTo];
 	int flags = (raw ? NPK_RAW : 0) | (grab ? NPK_GRAB : 0);
+	if (down && npInKept) {
+		n.keys.push_back({*ent, flags, 0, npInMachine});
+		np_keep_track(n, ent, flags);
+		return;
+	}
 	if (down) {
 		// up and down again before the frame end: it stays down
 		for (size_t i = 0; i < n.later.size(); i++) {
-			if (((n.later[i].flags & NPK_RAW) != (flags & NPK_RAW)) || !np_same_key(&n.later[i].ent, ent)) continue;
+			if (((n.later[i].flags & NPK_RAW) != (flags & NPK_RAW)) || !key_same(&n.later[i].ent, ent)) continue;
 			n.keys.push_back(n.later[i]);
 			n.later.erase(n.later.begin() + i);
 			return;
@@ -185,7 +213,7 @@ static void np_key_event(const keyEntry* ent, int down, int raw, int grab) {
 	// let go of as it went down
 	for (size_t i = 0; i < n.keys.size(); i++) {
 		npHeldKey& k = n.keys[i];
-		if (((k.flags & NPK_RAW) != (flags & NPK_RAW)) || !np_same_key(&k.ent, ent)) continue;
+		if (((k.flags & NPK_RAW) != (flags & NPK_RAW)) || !key_same(&k.ent, ent)) continue;
 		if (k.fresh) n.later.push_back(k);
 		else npr_key(&n.rec, &k.ent, k.flags);
 		n.keys.erase(n.keys.begin() + i);
@@ -228,6 +256,7 @@ void np_in_joy(int which, int mask, int down) {
 	std::lock_guard<std::mutex> lk(npInMx);
 	npInSlot& n = npIn[npInTo];
 	which &= 1;
+	if (down && npInKept && (npInTo == npLocal)) npM.joy[npLocal][which] |= mask & XJ_ALL;
 	if (down) {
 		n.joy[which] |= mask & XJ_ALL;
 		n.joyFresh[which] |= mask & XJ_ALL;
@@ -264,6 +293,11 @@ void np_in_nmi(int down) {
 	npInSlot& n = npIn[npInTo];
 	if (down) {
 		n.nmi = 1;
+		if (npInKept) {
+			// (in the first alone, its record is still to come: the jump leaves it out)
+			if ((npLocal >= 0) && (npInTo == npLocal) && !npTr[npLocal].nmi) npTr[npLocal].nmi = npTrLag[npLocal].nmi = 1;
+			return;
+		}
 		if (n.nmiLater) {		// up and down again before the frame end
 			n.nmiLater = 0;
 			return;
@@ -318,7 +352,7 @@ static int np_in_put_right(int slot, const npTrack* held) {
 	std::vector<npHeldKey> hands = n.keys;
 	hands.insert(hands.end(), n.later.begin(), n.later.end());
 	auto same = [](const keyEntry* a, int fa, const keyEntry* b, int fb) {
-		return ((fa & NPK_RAW) == (fb & NPK_RAW)) && np_same_key(a, b);
+		return ((fa & NPK_RAW) == (fb & NPK_RAW)) && key_same(a, b);
 	};
 	// one for one: a key the session has down twice (pressed again, its release lost
 	// between) is let go of once more than the hands do
@@ -822,6 +856,7 @@ static void npe_end() {
 	if (npE.log) fclose(npE.log);
 	npE.log = NULL;
 	npOn.store(0);
+	press_drop(conf.zx);
 	xhost_session_end();
 	np_in_reset();
 	for (npeKept& k : npE.ring) {
@@ -2856,7 +2891,9 @@ void np_sync_state_settle(Computer* comp, int you) {
 }
 
 void np_sync_switching() {
-	if (!npL.host && (npL.state != NPS_OFF)) npL.switching.store(1);
+	if (!np_sync_guest()) return;
+	npL.switching.store(1);
+	press_drop(conf.zx);
 }
 
 bool np_sync_state_pre(Computer* comp, const npSyncState& st) {
@@ -2929,6 +2966,7 @@ bool np_sync_state_in(Computer* comp, int peer, const npSyncState& st) {
 	// the STATE are dropped (the host has none there), it plays the new one as a join does
 	const int dropped = (!fresh && (you != npLocal)) ? npLocal : -1;
 	if (!fresh && (you != npLocal)) {
+		press_drop(comp);
 		npLocal = you;
 		np_in_reset();
 		if (you >= 0) npL.from[you] = INT_MAX;
@@ -3089,6 +3127,7 @@ void np_sync_phase(Computer* comp) {
 	} else {
 		// what was pressed meanwhile went in as it was; the host's slot holds nothing from
 		// before the hold (its contacts are the machine's now), as its input starts afresh
+		if (npHandsOff) press_drop(comp);	// its hands reach no slot: up while they reach the machine
 		np_in_reset();
 		if (npLocal >= 0) {
 			npM.joy[npLocal][0] = npM.joy[npLocal][1] = 0;
@@ -3096,6 +3135,7 @@ void np_sync_phase(Computer* comp) {
 		}
 		npL.stateAll = 1;
 		npOn.store(1);
+		press_keep(comp);
 		xlog(XLG_INPUT, XLL_INFO, "netplay: the session goes on");
 	}
 }
@@ -3135,6 +3175,7 @@ bool np_sync_refuse() {
 
 void np_sync_hands(int on) {
 	if (!on == !!npHandsOff) return;
+	press_drop(conf.zx);
 	std::lock_guard<std::mutex> lk(npInMx);
 	if (!on) {
 		// what the hands hold goes up in the slot it went down in: keys, pads, the mouse's

@@ -21,6 +21,7 @@
 #include "xcore/dezog.h"
 #include "xcore/log.h"
 #include "xcore/npsync.h"
+#include "xcore/press.h"
 #include "xcore/sound.h"
 #include "xcore/szxmount.h"
 #include "xcore/vscalers.h"
@@ -104,6 +105,7 @@ struct xCommands {
 	static void turbo(const xCmdCall& c);
 	static void overclock(const xCmdCall& c);
 	static void toggle(const xCmdCall& c);
+	static void press(const xCmdCall& c);
 	static void exec(const xCmdCall& c);
 	static void help(const xCmdCall& c);
 	static void info(const xCmdCall& c);
@@ -236,6 +238,21 @@ static void machine_write(bool touch, F run) {
 	run();
 	np_event(NPV_POKE);
 	emu_unlock();
+}
+
+// key KEYS [N], joy ROWS [N], joyb ROWS [N]. The frames are decimal at the port too
+void xCommands::press(const xCmdCall& c) {
+	int frames = PRESS_HOLD;
+	bool ok = (c.prm.size() < 4);
+	if (ok && (c.prm.size() == 3)) frames = c.prm[2].toInt(&ok);
+	if (!ok || (frames < 1) || (frames > PRESS_MAX)) {
+		c.fail(QString("%0: the number of frames is 1 to %1").arg(c.prm.mid(2).join(' ')).arg(PRESS_MAX));
+		return;
+	}
+	emu_lock();
+	const QString why = press_add(c.comp, (c.name == "key") ? c.prm[1] : c.name + ":" + c.prm[1], frames);
+	emu_unlock();
+	if (!why.isEmpty()) c.fail(why);
 }
 
 // A name out of a script may be anyone's, as one in a Debugger session: no shortcut, no device, and
@@ -631,6 +648,9 @@ const std::vector<xCommand>& xCommands::all() {
 		{"dump", "", "ADR [ROWS]", "Show memory, 16 bytes per row", 1, CMF_OLD, dump},
 		{"disasm", "", "ADR [ROWS]", "Show memory as instructions", 1, CMF_OLD, disasm},
 		{"asm", "", "ADR INSTRUCTION", "Write an instruction to memory", 2, CMF_OLD | CMF_WRITE, assemble},
+		{"key", "", "KEYS [N]", "Hold keys for N frames (4 by default)", 1, 0, press},
+		{"joy", "", "BUTTONS [N]", "Hold joystick buttons, such as up+fire, for N frames (4 by default)", 1, 0, press},
+		{"joyb", "", "BUTTONS [N]", "Hold the second joystick's buttons for N frames (4 by default)", 1, 0, press},
 		{"exec", "", "FILE", "Run the commands in a text file", 1, CMF_TEXT, exec},
 		{"clear", "", "", "Empty the Console", 0, 0, [](const xCmdCall& c) {c.win->osdLog.clear();}},
 		{"exit", "", "", "Close the Console", 0, 0, [](const xCmdCall& c) {if (c.win->consoleDown()) c.win->conToggle();}},

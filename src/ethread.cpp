@@ -1087,9 +1087,10 @@ void xThread::emuCycle(Computer* comp) {
 	xreplay_hold = conf.emu.fast;	// no redraw snapshots of a machine run fast
 	xhost_session_frame_start(comp);	// a machine replaced in a session: the clock goes on
 	// BASIC by letters: off in a session (every side must run the same), with an RZX and while the
-	// autostart types keyword keys. A loaded state may bring other marks: the cursor is then redrawn
+	// autostart or a script types keyword keys. A loaded state may bring other marks: the cursor is
+	// then redrawn
 	bool session = np_active() || np_sync_on();
-	bool letters = conf.kbdBasic && !session && !comp->rzx.play && !comp->rzx.rec.on && !autostart_busy();
+	bool letters = conf.kbdBasic && !session && !comp->rzx.play && !comp->rzx.rec.on && !autostart_busy() && !press_typing();
 	if (btype_set(comp, letters) && !session) btype_redraw(comp);
 	// a stop the redraw ran into (MainWin::renderFrame) is acted on now; its
 	// step's conditions were asked there
@@ -1120,6 +1121,7 @@ void xThread::emuCycle(Computer* comp) {
 				if (bt > 1) {
 					stoodFrames++;
 					standIn();
+					press_frame(comp);
 				}
 				if (conf.emu.fast || (benchStop >= 0) || (conf.snd.need <= 0)) conf.snd.fill = 0;
 				continue;
@@ -1262,6 +1264,7 @@ void xThread::emuCycle(Computer* comp) {
 			x_mouse_move(comp, mdx, mdy);
 			ldc_frame();
 			autostart_frame(comp);
+			press_frame(comp);
 			np_frame_end(comp);		// a netplay session's input, the frame's typing in it
 			fastload_frame(comp);
 			rzx_seek_frame(comp);
@@ -1269,6 +1272,7 @@ void xThread::emuCycle(Computer* comp) {
 			comp_media_tick(comp);
 			rewind_frame(comp, &sndNsFixed);
 			rewinding = rewind_active();
+			if (rewinding) press_drop(comp);
 			if (benchStop < 0) pacing_frame_end();
 			fast_picture_frame(comp);
 			brk_trace_flush();

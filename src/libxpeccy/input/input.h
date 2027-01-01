@@ -263,6 +263,7 @@ void kbd_set_repeat(Keyboard*, int);
 void kbd_set_wiring(Keyboard*, int wiring, int joyMatrix);	// KBD_GW_*; contacts noted go
 void kbd_set_ghost(Keyboard*, int on);
 const int* kbd_rows(Keyboard*);		// map as a read sees it, ghosts and all
+int kbd_zx_key(char);			// a character of zxKey: 1 every Spectrum's key, 2 only the Robik's, 0 none
 int kbd_rd(Keyboard*, int);
 int xt_read(Keyboard*);
 void xt_log_clear(Keyboard*);

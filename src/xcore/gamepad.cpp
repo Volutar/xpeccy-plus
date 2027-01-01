@@ -572,6 +572,13 @@ int pad_role_bit(const char* key) {
 	return 0;
 }
 
+const char* pad_role_word(int mask) {
+	for (int r = 0; r < PR_JOY; r++) {
+		if (mask & roleBit[r]) return roleKey[r];
+	}
+	return NULL;
+}
+
 // in the keymap's zxKey terms: digits, small letters, Enter, Caps, Symbol, Space
 const char* pad_zx_keys() {
 	return "1234567890qwertyuiopasdfghjklEC" "zxcvbnmS ";

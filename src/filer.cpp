@@ -17,6 +17,7 @@
 #include "xcore/szxmount.h"
 #include "xcore/pathways.h"
 #include "xcore/xthread.h"
+#include "xcore/press.h"
 #include "xcore/mediasave.h"
 #include "libxpeccy/cpu/Z80/z80.h"
 #include "libxpeccy/filetypes/szx.h"
@@ -2295,11 +2296,13 @@ int load_file(Computer* comp, const char* name, int id, int drv) {
 				last_as_drv = drv;
 				switch (inf->id) {
 					case FL_SNA: case FL_Z80: case FL_SZX: case FL_SPG: case FL_NEX: case FL_SNX:
+						press_drop(comp);
 						rzx_rec_touch();
 						last_snapshot = path;
 						labels_rom_scan(comp);		// an SZX may hold a ROM of its own
 						break;
 					case FL_RZX:			// its snapshots load as it plays
+						press_drop(comp);
 						last_snapshot = path;
 						break;
 				}
@@ -2851,6 +2854,7 @@ int quick_xstate_load(xState* st, Computer* comp) {
 	rzxRecPos rec = comp->rzx.rec;
 	int res = xstate_go_back(st, comp);
 	if (res) comp_brk_clear(comp);
+	if (res) press_drop(comp);
 	if (res) ds_retake();		// the drives as they stand now, no seek heard to them
 	if (res && rec.on) {
 		comp->rzx.rec = rec;
@@ -2888,6 +2892,7 @@ static int quick_put(Computer* comp, quickKept* k) {
 			szx_set_exact(true);
 			szx_mount(comp, QString());
 			szx_set_exact(false);
+			press_drop(comp);
 			rzx_rec_touch();
 		}
 	} else if (k->st) {
