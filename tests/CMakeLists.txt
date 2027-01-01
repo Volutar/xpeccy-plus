@@ -122,6 +122,18 @@ if(XPECCY_QT_TESTS)
 		target_link_options(single-check PRIVATE -static-libgcc -static-libstdc++)
 	endif()
 	add_test(NAME single COMMAND single-check)
+	# which files the system opens with the program
+	add_executable(fileassoc-check core/fileassoc/main.cpp ${XROOT}/src/xcore/fileassoc.cpp
+		${XROOT}/src/xcore/fileassoc_win.cpp ${XROOT}/src/xcore/fileassoc_xdg.cpp)
+	set_target_properties(fileassoc-check PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+	target_link_libraries(fileassoc-check PRIVATE xpeccycore Qt${QTVERSION}::Gui)
+	if(WIN32)
+		target_link_libraries(fileassoc-check PRIVATE shlwapi)
+	endif()
+	if(MINGW)
+		target_link_options(fileassoc-check PRIVATE -static-libgcc -static-libstdc++)
+	endif()
+	add_test(NAME fileassoc COMMAND fileassoc-check ${XROOT})
 	# the Online Library's pictures, bad files too
 	add_executable(libpic-check core/libpic/main.cpp ${XROOT}/src/xgui/libpic.cpp)
 	set_target_properties(libpic-check PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)

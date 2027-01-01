@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The same formats as fa_types() in src/xcore/fileassoc.cpp, without the shared ones -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+	<mime-type type="application/x-spectrum-szx">
+		<comment>SZX snapshot</comment>
+		<icon name="xpeccy-plus"/>
+		<glob pattern="*.szx"/>
+	</mime-type>
+	<mime-type type="application/x-spectrum-z80">
+		<comment>Z80 snapshot</comment>
+		<icon name="xpeccy-plus"/>
+		<glob pattern="*.z80"/>
+	</mime-type>
+	<mime-type type="application/x-spectrum-sna">
+		<comment>SNA snapshot</comment>
+		<icon name="xpeccy-plus"/>
+		<glob pattern="*.sna"/>
+	</mime-type>
+	<mime-type type="application/x-spectrum-spg">
+		<comment>SPG snapshot</comment>
+		<icon name="xpeccy-plus"/>
+		<glob pattern="*.spg"/>
+	</mime-type>
+	<mime-type type="application/x-spectrum-nex">
+		<comment>NEX program</comment>
+		<icon name="xpeccy-plus"/>
+		<glob pattern="*.nex"/>
+	</mime-type>
+	<mime-type type="application/x-spectrum-snx">
+		<comment>SNX snapshot</comment>
+		<icon name="xpeccy-plus"/>
+		<glob pattern="*.snx"/>
+	</mime-type>
+	<mime-type type="application/x-spectrum-tap">
+		<comment>TAP tape</comment>
+		<icon name="xpeccy-plus"/>
+		<glob pattern="*.tap"/>
+	</mime-type>
+	<mime-type type="application/x-spectrum-tzx">
+		<comment>TZX tape</comment>
+		<icon name="xpeccy-plus"/>
+		<glob pattern="*.tzx"/>
+	</mime-type>
+	<mime-type type="application/x-spectrum-pzx">
+		<comment>PZX tape</comment>
+		<icon name="xpeccy-plus"/>
+		<glob pattern="*.pzx"/>
+	</mime-type>
+	<mime-type type="application/x-spectrum-trd">
+		<comment>TRD disk</comment>
+		<icon name="xpeccy-plus"/>
+		<glob pattern="*.trd"/>
+	</mime-type>
+	<mime-type type="application/x-spectrum-scl">
+		<comment>SCL disk</comment>
+		<icon name="xpeccy-plus"/>
+		<glob pattern="*.scl"/>
+	</mime-type>
+	<mime-type type="application/x-spectrum-fdi">
+		<comment>FDI disk</comment>
+		<icon name="xpeccy-plus"/>
+		<glob pattern="*.fdi"/>
+	</mime-type>
+	<mime-type type="application/x-spectrum-udi">
+		<comment>UDI disk</comment>
+		<icon name="xpeccy-plus"/>
+		<glob pattern="*.udi"/>
+	</mime-type>
+	<mime-type type="application/x-spectrum-td0">
+		<comment>TD0 disk</comment>
+		<icon name="xpeccy-plus"/>
+		<glob pattern="*.td0"/>
+	</mime-type>
+	<mime-type type="application/x-spectrum-dsk">
+		<comment>DSK disk</comment>
+		<icon name="xpeccy-plus"/>
+		<glob pattern="*.dsk"/>
+	</mime-type>
+	<mime-type type="application/x-spectrum-rzx">
+		<comment>RZX recording</comment>
+		<icon name="xpeccy-plus"/>
+		<glob pattern="*.rzx"/>
+	</mime-type>
+	<mime-type type="application/x-spectrum-pok">
+		<comment>POK cheats</comment>
+		<icon name="xpeccy-plus"/>
+		<glob pattern="*.pok"/>
+	</mime-type>
+</mime-info>

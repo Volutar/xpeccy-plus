@@ -7,6 +7,7 @@
 #endif
 
 #include "single.h"
+#include "appimage.h"
 #include "../libxpeccy/xlog.h"
 
 #include <QCoreApplication>
@@ -98,13 +99,10 @@ static void single_let_go() {
 
 #ifndef __APPLE__
 
-// the program's own path; an AppImage runs from a mount made anew each time
+// the program's own path
 static QString program_path() {
-	const QString dir = QCoreApplication::applicationDirPath();
-	const QString mount = qEnvironmentVariable("APPDIR");
-	const QString image = qEnvironmentVariable("APPIMAGE");
-	if (!mount.isEmpty() && !image.isEmpty() && dir.startsWith(mount)) return QFileInfo(image).canonicalFilePath();
-	return QFileInfo(QCoreApplication::applicationFilePath()).canonicalFilePath();
+	const QString image = appimage_path();
+	return QFileInfo(image.isEmpty() ? QCoreApplication::applicationFilePath() : image).canonicalFilePath();
 }
 
 // with no links in it, the same before the folder is there and after

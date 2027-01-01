@@ -1275,6 +1275,7 @@ struct xConfig {
 	QStringList recentList;		// the images opened last, newest first (RECENT_MAX)
 	QMap<QString, QColor> pal;
 	QString labpath;
+	QStringList assocKept;		// programs not there any more whose file types are left so (fa_ask_gone)
 	std::string style;
 	struct {
 		unsigned on:1;		// the control port listens (emw_network.cpp), loopback only

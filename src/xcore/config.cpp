@@ -397,6 +397,7 @@ bool saveConfig() {
 	fprintf(cfile, "autorun = %s\n", autorun_name[conf.autorun]);
 	fprintf(cfile, "exit.confirm = %s\n",YESNO(conf.confexit));
 	fprintf(cfile, "single.instance = %s\n", YESNO(conf.single));
+	for (const QString& path : conf.assocKept) fprintf(cfile, "assoc.kept = %s\n", path.toUtf8().constData());
 	fprintf(cfile, "pause.inactive = %s\n", YESNO(conf.pauseInactive));
 	fprintf(cfile, "pause.menu = %s\n", YESNO(conf.pauseMenu));
 	fprintf(cfile, "pause.resume = %s\n", YESNO(conf.pauseResume));
@@ -1011,16 +1012,19 @@ bool xconf_import(const QString& path) {
 		xlog(XLG_CONF, XLL_ERROR, "%s holds no configuration", path.toLocal8Bit().data());
 		return false;
 	}
-	// the ports, the boot file's path, and what FFmpeg is run, with what options, where to and when
-	// by itself, are this computer's to say: kept, whatever the file holds
+	// the ports, the boot file's path, the programs files no longer open with, and what FFmpeg is
+	// run, with what options, where to and when by itself, are this computer's to say: kept,
+	// whatever the file holds
 	const auto control = conf.control;
 	const auto dezog = conf.dezog;
 	const xRecord rec = conf.rec;
 	const std::string bootFile = conf.bootFile;
+	const QStringList assocKept = conf.assocKept;
 	auto put_back = [&]() {			// ...and in the file's tail, below
 		conf.control = control;
 		conf.dezog = dezog;
 		conf.bootFile = bootFile;
+		conf.assocKept = assocKept;
 		conf.rec.ffmpeg = rec.ffmpeg;
 		conf.rec.dir = rec.dir;
 		conf.rec.extra = rec.extra;
@@ -1199,6 +1203,7 @@ void loadConfig() {
 	conf.wsizeX = 0;
 	conf.wsizeY = 0;
 	conf.single = 1;
+	conf.assocKept.clear();
 	conf.macStart = MS_UNSET;	// asked on the first start
 	conf.macStartId.clear();
 	conf.upd.check = UPC_UNSET;
@@ -1970,6 +1975,7 @@ void loadConfig() {
 					if (pnam == "autorun") conf.autorun = autorun_of(pval);
 					if (pnam == "exit.confirm") conf.confexit = arg.b;
 					if (pnam == "single.instance") conf.single = arg.b;
+					if (pnam == "assoc.kept") conf.assocKept.append(QString::fromUtf8(pval.c_str()));
 					if (pnam == "pause.inactive") conf.pauseInactive = arg.b;
 					if (pnam == "pause.menu") conf.pauseMenu = arg.b;
 					if (pnam == "pause.resume") conf.pauseResume = arg.b;
