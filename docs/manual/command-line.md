@@ -274,13 +274,10 @@ More options for such a run:
 
 The value of `--bench-keys` is a list separated by commas. Each item is `FRAME:KEYS` or
 `FRAME:KEYS/N`: the keys are pressed on that frame of the run and held for N frames, or 4
-if N is not given. The keys of one item are pressed together. Digits and lowercase letters
-are the same keys of the Spectrum; `E` is Enter, `C` Caps Shift, `S` Symbol Shift and `_`
-Space. `joy:` followed by joystick directions and buttons joined by `+`, such as
-`joy:up+fire`, holds them on the joystick, and `joyb:` does the same on the second
-joystick. The buttons are `fire`, `fire2`, `fire3` and `fire4`, and on a ZX Spectrum Next also
-`x`, `y`, `z` and `mode`. `nmi` presses the NMI button, and `pc:` with a keymap name presses a key of the
-PC keyboard of a ZX Evolution or a ZX Spectrum Next: `pc:F1`, `pc:UP`, `pc:ENT`.
+if N is not given. The keys have the names the
+[`key` command](console-commands.md#keys-and-joysticks) takes, `nmi` and `pc:F1` among them, and
+those of one item are pressed together. `joy:` followed by joystick directions and buttons, such
+as `joy:up+fire`, holds them on the joystick, and `joyb:` does the same on the second joystick.
 
 ```
 xpeccy-plus -m zx48 game.tap --bench-keys "500:5,600:_/10" --bench 2000 --bench-shot end.ppm

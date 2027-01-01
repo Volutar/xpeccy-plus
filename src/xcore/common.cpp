@@ -13,6 +13,7 @@
 #include "sound.h"
 #include "pacing.h"
 #include "autostart.h"
+#include "press.h"
 #include "fastload.h"
 #include "cheats.h"
 #include "vidrec.h"
@@ -77,13 +78,50 @@ void x_key(Computer* comp, keyEntry* ent, int press) {
 	x_key_grab(comp, ent, press, comp->keyb->grab);
 }
 
+bool key_same(const keyEntry* a, const keyEntry* b) {
+	if (a->key != b->key) return false;
+	if (a->key && (a->key != ENDKEY)) return true;
+	return !memcmp(a->zxKey, b->zxKey, sizeof(a->zxKey));
+}
+
+// What the hands hold down. All the keys let go of at once (the Console opened), the finger's
+// own release comes later: it is none to the machine, where a command may hold the same key
+static std::vector<keyEntry> handKeys;
+static QMutex handMx;
+
+void x_key_hand(Computer* comp, keyEntry* ent, int press, int grab) {
+	{
+		QMutexLocker lk(&handMx);
+		if (press) {
+			handKeys.push_back(*ent);
+		} else {
+			size_t i = 0;
+			while ((i < handKeys.size()) && !key_same(&handKeys[i], ent)) i++;
+			if (i == handKeys.size()) return;
+			handKeys.erase(handKeys.begin() + i);
+		}
+	}
+	x_key_grab(comp, ent, press, grab);
+}
+
 void x_kbd_release_all(Keyboard* kbd) {
+	emu_lock();
+	std::vector<keyEntry> keys;
+	{
+		QMutexLocker lk(&handMx);
+		keys.swap(handKeys);
+	}
 	if (np_active()) {
 		np_in_release_all();
-		return;
+	} else {
+		// one by one first: a PC keyboard keeps its Shift flags and the codes of its keys,
+		// which the matrix below knows nothing of
+		if (hw_reads_pc_kbd(conf.zx->hw)) {
+			for (keyEntry& k : keys) x_key_grab(conf.zx, &k, 0, conf.zx->keyb->grab);
+		}
+		kbdReleaseAll(kbd);
 	}
-	emu_lock();
-	kbdReleaseAll(kbd);
+	press_again(conf.zx);		// with no frame between: the machine sees them held on
 	emu_unlock();
 }
 
@@ -109,16 +147,37 @@ void x_nxrow(Keyboard* kbd, int row, int col, int press) {
 	emu_unlock();
 }
 
-void x_joy(Computer* comp, Joystick* joy, int mask, int press) {
+// what the hands and a script hold on each joystick: a contact goes up when neither does
+static int joyHeld[2][2];
+
+static void x_joy_by(int who, Computer* comp, Joystick* joy, int mask, int press) {
 	// Only the Next reads these four. Held on another machine, they would make an older build's checksum differ
 	if (press && (comp->hw->id != HW_ZXNEXT)) mask &= ~XJ_NEXT;
-	if (np_active()) {
-		np_in_joy((joy == comp->joyb) ? 1 : 0, mask, press);
-	} else if (press) {
-		joyPress(joy, mask);
+	const int w = (joy == comp->joyb) ? 1 : 0;
+	emu_lock();
+	if (press) {
+		joyHeld[who][w] |= mask;
 	} else {
-		joyRelease(joy, mask);
+		joyHeld[who][w] &= ~mask;
+		mask &= ~joyHeld[!who][w];
 	}
+	if (np_active()) np_in_joy(w, mask, press);
+	else if (press) joyPress(joy, mask);
+	else joyRelease(joy, mask);
+	emu_unlock();
+}
+
+void x_joy(Computer* comp, Joystick* joy, int mask, int press) {
+	x_joy_by(0, comp, joy, mask, press);
+}
+
+void x_joy_script(Computer* comp, Joystick* joy, int mask, int press) {
+	x_joy_by(1, comp, joy, mask, press);
+}
+
+int x_joy_script_only(Computer* comp, Joystick* joy) {
+	const int w = (joy == comp->joyb) ? 1 : 0;
+	return joyHeld[1][w] & ~joyHeld[0][w];
 }
 
 // the buttons and the wheel by netplay; the directions are the window's own, it
@@ -185,15 +244,26 @@ void x_mouse_release_all(Computer* comp) {
 	mouseReleaseAll(comp->mouse);
 }
 
+// the button by the hands and by a script, as a joystick's contact above
+static bool nmiHeld[2];
+
 // the Next raises it on the CPU at once
-void x_nmi(Computer* comp, int press) {
-	if (np_active()) {
-		np_in_nmi(press);
-		return;
-	}
+static void x_nmi_by(int who, Computer* comp, int press) {
 	emu_lock();
-	comp_irq(press ? IRQ_NMI : IRQ_NMI_UP, comp);
+	nmiHeld[who] = press;
+	if (press || !nmiHeld[!who]) {
+		if (np_active()) np_in_nmi(press);
+		else comp_irq(press ? IRQ_NMI : IRQ_NMI_UP, comp);
+	}
 	emu_unlock();
+}
+
+void x_nmi(Computer* comp, int press) {
+	x_nmi_by(0, comp, press);
+}
+
+void x_nmi_script(Computer* comp, int press) {
+	x_nmi_by(1, comp, press);
 }
 
 void x_user_reset(Computer* comp, int res) {
@@ -233,6 +303,8 @@ static void x_state_forget() {
 	flate_restart();	// the time it took is no late frame
 	snd_drop();		// the old machine's sound
 	autostart_cancel();
+	// a guest's are in its slot and go on: the host's every poke or tape brings a STATE
+	if (!np_sync_guest()) press_drop(conf.zx);
 	if (x_view_end) x_view_end(true);
 	fastload_forget();
 	cheats_forget();

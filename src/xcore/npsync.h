@@ -36,10 +36,14 @@ void np_in_mouse_move(int dx, int dy);			// counter steps, as Mouse.xpos/ypos ta
 void np_in_mouse_btn(int bit, int down);		// left 1, right 2, middle 4
 void np_in_mouse_wheel(int steps);			// down +
 void np_in_nmi(int down);
+void np_in_keep(int on);					// what this thread presses next is down in the machine already: no record
 void np_in_release_all();				// every key this side holds (not the pads' or the mouse's)
 // the autostart's keys, between on and off on its thread: the machine's, so they go into this
 // side's slot even while its hands reach none (np_sync_hands)
 void np_in_machine(int on);
+// what they reach: this side's slot's rule, NULL when it is no slot; out of a session all of it.
+// Under emu_lock
+const npSlotRule* np_hands_rule();
 
 // Called at a frame end before a slot's record is taken: the bench's script presses its
 // keys here, as a player would have during the frame. The slot and the session's frame

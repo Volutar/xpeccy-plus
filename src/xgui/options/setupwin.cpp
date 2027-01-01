@@ -3751,8 +3751,7 @@ void SetupWin::showDevRows() {
 	int hw = conf.zx->hw->id;
 	bool sd = hw_has_sd(conf.zx->hw);
 	bool slot = (hw == HW_ZX48) || (hw == HW_ALF);
-	// only these read PC scancodes
-	bool kbd = (hw == HW_ATM2) || (hw == HW_PENTEVO) || (hw == HW_TSLAB);
+	bool kbd = hw_reads_pc_kbd(conf.zx->hw);
 	foreach(QWidget* w, sdRow) w->setVisible(sd);
 	bool takesDiv = hw_takes_divmmc(conf.zx->hw);
 	bool takesZc = hw_takes_zc(conf.zx->hw);

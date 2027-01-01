@@ -232,6 +232,11 @@ int hw_takes_joy2(const HardWare* hw) {
 	return 1;
 }
 
+// the Next has a PC keyboard too, but its board turns the codes into the matrix
+int hw_reads_pc_kbd(const HardWare* hw) {
+	return hw && ((hw->id == HW_ATM2) || (hw->id == HW_PENTEVO) || (hw->id == HW_TSLAB));
+}
+
 // made for the Sinclair edge connector; most clones have #7F for their own
 int hw_takes_fuller(const HardWare* hw) {
 	return hw && ((hw->id == HW_ZX48) || (hw->id == HW_ZX128) || (hw->id == HW_PLUS2A) || (hw->id == HW_PLUS3));

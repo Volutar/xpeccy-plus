@@ -448,15 +448,22 @@ struct EmuLock {
 // session (npsync.h) these and the ones below go into this side's slot instead
 void x_key(Computer*, keyEntry*, int press);
 void x_key_grab(Computer*, keyEntry*, int press, int grab);	// with the host keyboard's grab, which a Profi reads
+// the same key: by its host key, or by what it presses when it stands for none (a pad's
+// Spectrum key, the virtual keyboard's: ENDKEY, the blank one)
+bool key_same(const keyEntry*, const keyEntry*);
+void x_key_hand(Computer*, keyEntry*, int press, int grab);	// the user's: one let go of with all the keys is let go of once
 void x_kbd_release_all(Keyboard*);
 void x_kbd_raw(Keyboard*, keyEntry*, int press);	// past the board, as the virtual keyboard presses
 void x_nxrow(Keyboard*, int row, int col, int press);	// a Next extended key on the membrane
 void x_joy(Computer*, Joystick*, int mask, int press);
+void x_joy_script(Computer*, Joystick*, int mask, int press);	// a command's (press.cpp): a contact the hands hold stays
+int x_joy_script_only(Computer*, Joystick*);	// the contacts a command holds and the hands do not
 void x_mouse_press(Computer*, int wut, int val);	// as mousePress/mouseRelease (XM_*)
 void x_mouse_release(Computer*, int wut);
 void x_mouse_move(Computer*, int dx, int dy);		// counter steps, as Mouse.xpos/ypos take them
 void x_mouse_release_all(Computer*);
 void x_nmi(Computer*, int press);
+void x_nmi_script(Computer*, int press);	// a command's: the button is up when neither holds it
 
 // the last finished picture, for the gui to read while the emulation draws on;
 // keepPrev: the frame before stays (frame_prev_lock), the held picture put back after

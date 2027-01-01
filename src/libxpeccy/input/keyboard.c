@@ -100,6 +100,11 @@ keyScan keyTab[] = {
 	{0,0,0}
 };
 
+int kbd_zx_key(char key) {
+	const int mask = findKey(keyTab, key).mask;
+	return !mask ? 0 : (mask & 0x1f) ? 1 : 2;
+}
+
 // A host key that is a Spectrum combination (. is SS+M, Delete CS+0) goes down shift
 // first and up shift last, cbLead / cbLag apart in emulated time: a program that reads
 // the key and its shift by separate INs, or takes the shift from its previous scan,
