@@ -1,0 +1,59 @@
+{
+  "config": {
+    "GENERAL": {
+      "machine": "zx128"
+    }
+  },
+  "steps": [
+    [
+      "wait",
+      3000
+    ],
+    [
+      "run",
+      "run-action key.options"
+    ],
+    [
+      "wait",
+      1200
+    ],
+    [
+      "click",
+      "pageList",
+      60,
+      144
+    ],
+    [
+      "wait",
+      800
+    ],
+    [
+      "click",
+      "openWith",
+      20,
+      10
+    ],
+    [
+      "wait",
+      800
+    ],
+    [
+      "click",
+      "openAll",
+      20,
+      10
+    ],
+    [
+      "click",
+      "openApply",
+      20,
+      10
+    ],
+    [
+      "wait",
+      1500
+    ]
+  ],
+  "frames": [],
+  "note": "Over a registry key of the shot's own (XPECCY_FILE_TYPES_KEY): nothing of yours is changed or shown"
+}
