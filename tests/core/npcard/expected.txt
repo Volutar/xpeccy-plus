@@ -37,6 +37,17 @@
   closed in memory: no card
 == folder
   the file is on the card: yes; read before a session 0, in it 1, the guest's alike
+== own
+  the same release: 10 lacked, 6 found, 6 taken, 4 asked for, 4 sent, the card alike
+  a file changed: 10 lacked, 5 found, 5 taken, 5 asked for, 5 sent, the card alike
+  another release: 10 lacked, 2 found, 2 taken, 8 asked for, 8 sent, the card alike
+  a volume of another size: 10 lacked, 0 found, 0 taken, 10 asked for, 10 sent, the card alike
+  stopped midway: 10 lacked, 1 found, 1 taken, 9 asked for, 9 sent, the card alike
+  stopped at once: 10 lacked, 0 found, 0 taken, 10 asked for, 10 sent, the card alike
+  a STATE after it: 10 lacked, 6 found, 5 taken, 5 asked for, 5 sent, the card alike
+  a card made elsewhere: 0 found, 10 left, 1 MB read
+  an older layout: 1 found, 9 left, 10 MB read
+  a file gone: 2 found, 8 left
 == extras
   none: 1 byte
   two not known: read, lacking ''

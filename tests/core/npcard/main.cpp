@@ -2,7 +2,8 @@
 // in memory - the parts' manifest on the wire and back, the card made from the parts sent and
 // the card in, every sector read alike on both sides; writes on both, a guest's own drift and
 // its want, a short image's FF end and a write past it; then 2000 broken messages; the host's
-// card read ahead; the guest's cache on disk. Takes a scratch folder for its files.
+// card read ahead; the guest's cache on disk; the parts a guest takes from a System/Next of its
+// own. Takes a scratch folder for its files.
 
 #include <algorithm>
 #include <chrono>
@@ -143,6 +144,143 @@ static void say(const char* what, SDCard* host, SDCard* guest) {
 	long long d = first_diff(host, guest);
 	if (d == -1) std::printf("  %s: every sector alike (%u)\n", what, host->maxlba);
 	else std::printf("  %s: sector %lld differs\n", what, d);
+}
+
+// == a guest's own System/Next
+
+static void put_random(const std::string& path, unsigned size, unsigned seed) {
+	std::vector<unsigned> v(size / 4 + 1);
+	rng = seed;
+	for (unsigned& x : v) x = rnd();
+	FILE* f = fopen(path.c_str(), "wb");
+	if (!f) return;
+	fwrite(v.data(), 1, size, f);
+	fclose(f);
+}
+
+// a program's card (prog: its folder, empty: none) over the System/Next in base, as vfat_scan.cpp
+// makes it
+static vFat* own_volume(const std::string& base, const std::string& prog, unsigned mtime, unsigned sectors) {
+	vFat* vf = vfat_create();
+	vf->baseFirst = 1;
+	vfat_set_root(vf, base.c_str(), nullptr);
+	vfat_add(vf, -1, "", 0, mtime, 1);
+	if (!prog.empty()) {
+		const int pin = vfat_add(vf, 0, "prog", 0, mtime, 1);
+		vfat_pin(vf, pin, prog.c_str());
+		vfat_home(vf, pin);
+		vfat_add(vf, pin, "game.nex", (unsigned)std::filesystem::file_size(prog + "/game.nex"), mtime, 0);
+	}
+	for (const char* name : {"a.bin", "b.bin", "c.bin"})
+		vfat_add(vf, 0, name, (unsigned)std::filesystem::file_size(base + "/" + name), mtime, 0);
+	vfat_build(vf, sectors);
+	vf->writable = 1;
+	vf->own = 1;
+	return vf;
+}
+
+static void own_parts(const std::string& dir) {
+	namespace fs = std::filesystem;
+	const std::string host = dir + "/own-host", same = dir + "/own-same", prog = dir + "/own-prog";
+	const std::string changed = dir + "/own-changed", other = dir + "/own-other";
+	for (const std::string& d : {host, same, prog, changed, other}) fs::create_directories(d);
+	for (const std::string& d : {host, same, changed, other}) {
+		put_random(d + "/a.bin", 3000000, 1);
+		put_random(d + "/b.bin", 2500000, 2);
+		put_random(d + "/c.bin", 1500000, 3);
+	}
+	put_random(prog + "/game.nex", 1200000, 4);
+	put_random(other + "/a.bin", 3100000, 1);		// one cluster run longer: all after it lies elsewhere
+	{
+		std::fstream f(changed + "/b.bin", std::ios::in | std::ios::out | std::ios::binary);
+		f.seekp(1200000);
+		f.put('!');
+	}
+	SDCard* h = sdcCreate();
+	sdcSetFolder(h, host.c_str(), own_volume(host, prog, 1700000000, 0));
+	npcManifest m;
+	uint32_t parts = 0;
+	npc_host_manifest(h, &m, &parts);
+	const uint32_t big = m.sectors * 2;
+	uint32_t serial = 80;
+	// stops: how many looks at it before it says so, 0 never
+	auto join = [&](const char* what, const std::string& base, uint32_t sectors, int stops, bool later) {
+		SDCard* g = sdcCreate();
+		sdcMem* mem = nullptr;
+		std::vector<uint32_t> want;
+		npcManifest now = wire(m, serial);
+		npc_guest_make(serial, now, g, &mem, &want);
+		const int lacked = (int)want.size();
+		vFat* vf = own_volume(base, "", 1500000000, sectors);	// written another day
+		npcOwn own;
+		int looks = 0;
+		npc_own_find(now, &want, vf, [&]() {return stops && (++looks >= stops);}, &own);
+		vfat_free(vf);
+		const int found = (int)own.got.size();
+		if (later) {		// the host's machine wrote into a part meanwhile: another STATE
+			put_sector(h, own.got.empty() ? 0 : own.got.back().part * SDC_PART + 5, (unsigned char)serial);
+			npc_host_manifest(h, &m, &parts);
+			now = wire(m, ++serial);
+		}
+		want.clear();
+		for (const auto& p : now.parts) want.push_back(p.first);
+		const int put = npc_own_put(now, &want, &own);
+		const std::vector<uint32_t> ask = want;
+		npc_guest_make(serial, now, g, &mem, &want);
+		if (ask != want) std::printf("  what is still wanted, put: DIFFERS\n");
+		const int asked = (int)want.size();
+		npcManifest held;		// what is not asked for, as the host sends it
+		for (const auto& p : now.parts)
+			if (std::find(want.begin(), want.end(), p.first) == want.end()) held.parts.push_back(p);
+		const int sent = send_parts(h, now, &held, serial);
+		bool ok = make(g, now, serial);
+		if (ok) {
+			npcManifest gm;
+			npc_host_forget();
+			npc_host_manifest(g, &gm, &parts);
+			npc_host_forget();
+			ok = same_parts(gm, now) && parts_true(g, now);
+		}
+		std::printf("  %s: %i lacked, %i found, %i taken, %i asked for, %i sent, the card %s\n", what, lacked, found, put, asked, sent,
+			ok ? "alike" : "DIFFERS");
+		npc_guest_drop();
+		sdcDestroy(g);
+		serial++;
+	};
+	join("the same release", same, m.sectors, 0, false);
+	join("a file changed", changed, m.sectors, 0, false);
+	join("another release", other, m.sectors, 0, false);
+	join("a volume of another size", same, big, 0, false);
+	join("stopped midway", same, m.sectors, 100, false);
+	join("stopped at once", same, m.sectors, 1, false);
+	join("a STATE after it", same, m.sectors, 0, true);
+	// an image made elsewhere: told by its first part, the rest is not read; a card of an older
+	// layout, its first part alone alike: eight parts more
+	for (int old = 0; old < 2; old++) {
+		npcManifest im = m;
+		for (size_t i = old; i < (old ? im.parts.size() : 1); i++) im.parts[i].second.b[3] ^= 1;
+		std::vector<uint32_t> want;
+		for (const auto& p : im.parts) want.push_back(p.first);
+		vFat* vf = own_volume(same, "", 1500000000, m.sectors);
+		npcOwn own;
+		int looks = 0;
+		npc_own_find(im, &want, vf, [&]() {looks++; return false;}, &own);
+		std::printf("  %s: %i found, %i left, %i MB read\n", old ? "an older layout" : "a card made elsewhere", (int)own.got.size(), (int)want.size(), looks * 64 / (int)SDC_PART);
+		vfat_free(vf);
+	}
+	// a file of it gone since it was listed: no part with it
+	{
+		vFat* vf = own_volume(same, "", 1500000000, m.sectors);
+		fs::remove(same + "/b.bin");
+		std::vector<uint32_t> want;
+		for (const auto& p : m.parts) want.push_back(p.first);
+		npcOwn own;
+		npc_own_find(m, &want, vf, []() {return false;}, &own);
+		std::printf("  a file gone: %i found, %i left\n", (int)own.got.size(), (int)want.size());
+		vfat_free(vf);
+	}
+	sdcDestroy(h);
+	npc_host_forget();
 }
 
 int main(int argc, char** argv) {
@@ -547,6 +685,9 @@ int main(int argc, char** argv) {
 		sdcDestroy(g);
 		sdcDestroy(h);
 	}
+
+	std::printf("== own\n");
+	own_parts(dir);
 
 	std::printf("== extras\n");
 	{

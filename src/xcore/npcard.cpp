@@ -623,6 +623,72 @@ bool npc_guest_make(uint32_t serial, const npcManifest& m, SDCard* sdc, sdcMem**
 	return true;
 }
 
+npcOwn::~npcOwn() {
+	for (part& p : got) free(p.buf);
+}
+
+// false: a file of it does not read, or stop said so (*on false then)
+static bool npc_own_read(vFat* vf, uint32_t part, uint32_t n, uint8_t* buf, const std::function<bool()>& stop, bool* on) {
+	memset(buf, 0x00, NPC_PART_BYTES);
+	for (uint32_t i = 0; i < n; i++) {
+		if (!(i & 63) && stop()) *on = false;
+		if (!*on || !vfat_peek(vf, part * SDC_PART + i, buf + i * 512)) return false;
+	}
+	return true;
+}
+
+void npc_own_find(const npcManifest& m, std::vector<uint32_t>* want, vFat* vf, const std::function<bool()>& stop, npcOwn* own) {
+	if (!vf || (vf->volume != m.sectors) || m.parts.empty() || m.parts[0].first) return;
+	const std::map<uint32_t, npcHash> in(m.parts.begin(), m.parts.end());
+	std::vector<uint32_t> left;
+	uint8_t* buf = (uint8_t*)malloc(NPC_PART_BYTES);
+	bool on = true;
+	int missed = 0;
+	const uint32_t first = npc_part_sectors(m.sectors, 0);
+	if (!buf || !npc_own_read(vf, 0, first, buf, stop, &on) || (npc_hash(buf, (size_t)first * 512) != m.parts[0].second)) {
+		free(buf);
+		return;
+	}
+	for (uint32_t part : *want) {
+		const auto f = in.find(part);
+		const uint32_t n = npc_part_sectors(m.sectors, part);
+		bool got = false;
+		if (missed >= NPC_OWN_MISSES) on = false;
+		if (on && !buf) on = (buf = (uint8_t*)malloc(NPC_PART_BYTES)) != nullptr;
+		if (on && n && (f != in.end()))
+			got = npc_own_read(vf, part, n, buf, stop, &on) && (npc_hash(buf, (size_t)n * 512) == f->second);
+		if (got) {
+			own->got.push_back({part, f->second, buf});
+			buf = nullptr;
+			missed = 0;
+		} else {
+			left.push_back(part);
+			missed++;
+		}
+	}
+	free(buf);
+	want->swap(left);
+}
+
+int npc_own_put(const npcManifest& m, std::vector<uint32_t>* want, npcOwn* own) {
+	const std::map<uint32_t, npcHash> in(m.parts.begin(), m.parts.end());
+	int n = 0;
+	for (npcOwn::part& p : own->got) {
+		const auto f = in.find(p.part);
+		const auto w = std::find(want->begin(), want->end(), p.part);
+		if ((w == want->end()) || (f == in.end()) || (f->second != p.h)) continue;
+		want->erase(w);
+		auto k = npcIn.kept.find(p.part);
+		if (k != npcIn.kept.end()) free(k->second.second);
+		npcIn.kept[p.part] = {p.h, p.buf};
+		p.buf = nullptr;
+		n++;
+	}
+	for (npcOwn::part& p : own->got) free(p.buf);
+	own->got.clear();
+	return n;
+}
+
 // --- the guest's cache on disk ---
 
 // files by UTF-8 path, on the platform's own calls: the core builds as C++14, no std::filesystem
