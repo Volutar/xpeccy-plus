@@ -895,9 +895,11 @@ bool szx_card_put(Computer* comp, const szxCard* c, bool load, const QString& sn
 	bool own = c->own || (c->pins && sn_system_is(path));
 	bool sys = own && c->pins;
 	bool bare = own && !c->pins;
+	const bool baseFirst = c->baseFirst;
 	vFat* in = comp->sdc->vfat;
-	if (load && bare && !(same() && xm_next_launch_in() && in && !in->home) && card_ask(&asked, ask, path, QString())) {
-		if (xm_next_launch(QFileInfo(snap).fileName(), path, QString(), QString()))
+	const bool laid = in && (!in->baseFirst == !baseFirst);		// the card in, as this one was laid out
+	if (load && bare && !(same() && xm_next_launch_in() && laid && !in->home) && card_ask(&asked, ask, path, QString())) {
+		if (xm_next_launch(QFileInfo(snap).fileName(), path, QString(), QString(), NULL, NULL, nullptr, baseFirst))
 			xlog(XLG_FILE, XLL_INFO, "szx: the program's own card, System/Next from %s", c->path);
 		else
 			xlog(XLG_FILE, XLL_WARN, "szx: the program's own card could not be made, System/Next from %s", c->path);
@@ -926,7 +928,7 @@ bool szx_card_put(Computer* comp, const szxCard* c, bool load, const QString& sn
 		QString dir = alone ? hinf.absolutePath() : hinf.absoluteFilePath();
 		QString file = alone ? hinf.fileName() : QString();
 		vFat* vf = comp->sdc->vfat;
-		int node = (vf && same() && (!sys || xm_next_launch_in())) ? vf_child(vf, 0, c->pin[0].name) : -1;
+		int node = (vf && same() && (!sys || (laid && xm_next_launch_in()))) ? vf_child(vf, 0, c->pin[0].name) : -1;
 		bool there = (node >= 0) && vf->node[node].pinned && vf->node[node].hroot
 			&& (QFileInfo(QString::fromUtf8(vf->node[node].hroot)).canonicalFilePath() == QFileInfo(dir).canonicalFilePath());
 		// a folder is there as the rule put it, whole or empty; a file, with that file in it
@@ -941,7 +943,7 @@ bool szx_card_put(Computer* comp, const szxCard* c, bool load, const QString& sn
 			QString why = (!alone && !gone) ? pin_huge(dir, 0) : QString();
 			bool cut = alone || gone || !why.isEmpty();
 			// System/Next with nothing of the program's when it is gone: an empty folder in its place
-			bool ok = sys ? xm_next_launch(alone ? file : QFileInfo(dir).fileName(), path, dir, name, cut ? &file : NULL)
+			bool ok = sys ? xm_next_launch(alone ? file : QFileInfo(dir).fileName(), path, dir, name, cut ? &file : NULL, NULL, nullptr, baseFirst)
 				: pin_put(comp, dir, name, cut ? &file : NULL, why);
 			if (!ok) xlog(XLG_FILE, XLL_WARN, "szx: the program's folder %s could not go on the card", c->pin[0].host);
 			else if (sys) xlog(XLG_FILE, XLL_INFO, "szx: the program's own card, System/Next from %s", c->path);

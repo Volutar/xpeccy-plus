@@ -536,9 +536,9 @@ void xm_next_card(bool force = false);	// a ZX Spectrum Next with no System/Next
 void xm_next_put_card(const QString& path);	// the card a snapshot names goes in, the machine not restarted
 bool xm_next_own_in();		// the Next's own card (System/Next) is the one in the slot
 // a program from elsewhere's card into the slot (sdc_mount_launch), the user's set aside; ok
-// refuses the card made before it goes in, nothing changed
+// refuses the card made before it goes in, nothing changed; baseFirst: as sdc_mount_launch
 bool xm_next_launch(const QString& what, const QString& base, const QString& sub, const QString& subName, const QString* only = NULL,
-	int* entries = NULL, std::function<bool(vFat*)> ok = nullptr);
+	int* entries = NULL, std::function<bool(vFat*)> ok = nullptr, bool baseFirst = true);
 bool xm_next_launch_in();		// ...and it is the one in the slot
 QString xm_next_launch_what();		// the program it is for, by its file name; empty when it is not in
 void xm_next_launch_end();		// it taken out: the user's card back in

@@ -509,10 +509,18 @@ static void vfat_hddboot(vFat* vf) {
 	free(buf);
 }
 
+int vf_in_pin(vFat* vf, int idx) {
+	for (; idx > 0; idx = vf->node[idx].parent)
+		if (vf->node[idx].pinned) return 1;
+	return 0;
+}
+
+#define VF_BASE_DATE	((20 << 9) | (1 << 5) | 1)	// 2000-01-01, of what baseFirst dates
+
 int vfat_build(vFat* vf, unsigned int minsec) {
 	unsigned int volume, cbytes, need;
 	unsigned long long total;	// (sparse files of 4 GB each sum past 32 bits)
-	int i;
+	int i, k;
 	if (!vf || (vf->nodes < 1)) return 0;
 	volume = VF_MINVOL;
 	while ((volume < minsec) && (volume < VF_MAXVOL))	// the room to write in is cut to the largest card
@@ -537,7 +545,15 @@ int vfat_build(vFat* vf, unsigned int minsec) {
 	if (!vf->order) return 0;
 	vf->ordcnt = 0;
 	vf->used = 0;
-	for (i = 0; i < vf->nodes; i++) {
+	for (k = 0; k < vf->nodes * (vf->baseFirst ? 2 : 1); k++) {
+		i = k % vf->nodes;
+		if (vf->baseFirst) {		// what is not pinned, then what is
+			if (vf_in_pin(vf, i) != (k >= vf->nodes)) continue;
+			if (k < vf->nodes) {
+				vf->node[i].date = VF_BASE_DATE;
+				vf->node[i].time = 0;
+			}
+		}
 		need = vf->node[i].isdir ? divup(dir_bytes(vf, i), cbytes) : divup(vf->node[i].size, cbytes);
 		if (need == 0) {
 			vf->node[i].clust = 0;

@@ -118,6 +118,8 @@ typedef struct {
 	const char* frozen;		// non-NULL: the folder takes no more of them, they stay in memory; why (vfat_read_only)
 	int home;			// a pinned folder that alone follows the guest (vfat_home), 0 none
 	int own;			// a program's own card (System/Next and its folder), not one the user put in
+	int baseFirst;			// the pinned folders' clusters come last and the rest has one fixed date: the same
+					// folder makes the same sectors whatever is pinned, on every host; before vfat_build
 	vfWr* wr;			// what they did, from the first one on
 } vFat;
 

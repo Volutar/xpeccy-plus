@@ -46,10 +46,12 @@ void szx_media_tape_ours(int block);		// from our record; -1: none, block is our
 #define SZX_PINS	4
 #define SZX_CARD_CONTENT	0x02	// the record's flags: the print is of what the card holds
 #define SZX_CARD_OWN		0x04	// ...the card was a program's own, System/Next held in memory
+#define SZX_CARD_BASE		0x08	// ...laid out with System/Next first (vFat.baseFirst); before 2027.2 none was
 typedef struct {
 	int on;			// the file names a card
 	int folder;		// ...a folder, not an image
 	int own;		// ...a program's own (SZX_CARD_OWN): made again, the user's card set aside
+	int baseFirst;		// ...laid out so (SZX_CARD_BASE): made again as it was, NextZXOS has in memory where files are
 	unsigned long long print;	// what it held when saved (fat_dir_print), 0 unknown
 	char path[4096];
 	int pins;

@@ -1015,16 +1015,10 @@ static int sec_in_ovl(vFat* vf, unsigned int clu, unsigned int s) {
 	return ovl_find(vf->wr, clu_lba(vf, clu, s)) >= 0;
 }
 
-static int node_pinned(vFat* vf, int idx) {
-	for (; idx > 0; idx = vf->node[idx].parent)
-		if (vf->node[idx].pinned) return 1;
-	return 0;
-}
-
 // the host side leaves it be: a pinned folder and what is in it - or, on a volume with a
 // home, everything but what is in the home folder
 static int node_kept(vFat* vf, int idx) {
-	if (!vf->home) return node_pinned(vf, idx);
+	if (!vf->home) return vf_in_pin(vf, idx);
 	for (idx = (idx > 0) ? vf->node[idx].parent : -1; idx > 0; idx = vf->node[idx].parent)
 		if (idx == vf->home) return 0;
 	return 1;
@@ -1581,7 +1575,7 @@ int vfat_sync(vFat* vf, int force) {
 			continue;
 		}
 		// a pinned folder and what is in it: what the guest does there stays in the volume
-		e->pin = p->pin || ((e->node >= 0) && node_pinned(vf, e->node));
+		e->pin = p->pin || ((e->node >= 0) && vf_in_pin(vf, e->node));
 		if (!e->ok || e->pin) e->failed = 1;	// left as it is
 		// new there, or a file changed: it lives only as long as the volume
 		if (e->pin && e->ok && !w->pinwrote) {
@@ -2522,7 +2516,7 @@ static void rf_match(vfRf* rf) {
 		}
 		if (fp >= 0) {
 			v = rf_child(rf, fp, fn->hname);
-			if ((v >= 0) && !node_pinned(vf, v) && (vf->node[v].isdir == fn->isdir)) {
+			if ((v >= 0) && !vf_in_pin(vf, v) && (vf->node[v].isdir == fn->isdir)) {
 				rf->fmap[j] = v;
 				rf->rmap[v] = j;
 				if (!fn->isdir && ((fn->size != vf->node[v].hsize) || (fn->hmtime != vf->node[v].hmtime))) {
@@ -2560,7 +2554,7 @@ static void rf_gone(vfRf* rf, int maxdepth) {
 	int v, a, d, top;
 	for (v = 1; v < vf->nodes; v++) {
 		vfNode* nd = vf->node + v;
-		if (nd->dead || (nd->parent < 0) || (rf->rmap[v] >= 0) || node_pinned(vf, v)) continue;
+		if (nd->dead || (nd->parent < 0) || (rf->rmap[v] >= 0) || vf_in_pin(vf, v)) continue;
 		d = depth_of(vf, v);
 		if ((d > maxdepth + 1) || (nd->isdir && (d > maxdepth))) continue;
 		top = 1;

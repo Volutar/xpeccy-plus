@@ -101,7 +101,7 @@ which of the Watcher's lists, and `single-check` which command lines hand their 
 copy already running. `fileassoc-check` sets and takes back which files open with the
 program, in a registry key or an XDG home of its own, and checks that the packages name the
 same formats as the code. `foldcard-check` puts a folder in as an SD card, reads it again
-and writes to it, locked and not. `libpic-check` reads the Online Library's pictures, good
+and writes to it, locked and not, and makes a program's card. `libpic-check` reads the Online Library's pictures, good
 and bad files, and `zxart-check` its other source: ZXArt's answers, bad ones too, and the
 download of its list. `slides-check` is the slide show's queue of pictures over answers made
 there, `tunes-check` its music: which tune is next, and small Ogg Vorbis files played,

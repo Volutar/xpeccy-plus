@@ -200,6 +200,7 @@ struct vfsDrop {
 	long long start = 0;		// when the read began
 	bool slow = false;		// it took long last time
 	bool told = false;		// ...and it has been said to take long
+	bool quiet = false;		// nothing said on the screen
 	unsigned looked = 0;		// entries seen, taken or not
 };
 
@@ -209,7 +210,7 @@ static QSet<QString> vfsSlowRoots;
 static QMutex vfsSlowLock;
 
 static void vfs_slow_check(const QString& root, vfsDrop& drop) {
-	if (!vfsSlow || drop.told) return;
+	if (!vfsSlow || drop.told || drop.quiet) return;
 	if (!drop.slow && (paceClockNs() - drop.start <= VFS_SLOW_NS)) return;
 	drop.told = true;
 	vfsSlow(root, true);
@@ -400,6 +401,8 @@ static void vfat_scan_tree(vFat* vf, const QString& root, const QString& sub, co
 				drop.count = true;
 				return;
 			}
+			// hidden anywhere but on Windows: left out there too, the card is the same on every host
+			if (vf->baseFirst && (cur.ways == &rootWays) && ent.name.startsWith('.')) continue;
 			if (ent.name.startsWith(VF_TMPMARK)) {		// left by an interrupted sync
 				// ours are where the volume writes: its root, or its home - none on a program's card
 				// with no home, whose folder takes nothing
@@ -441,18 +444,21 @@ static void vfat_scan_tree(vFat* vf, const QString& root, const QString& sub, co
 // sub: one more folder, put in the root as subName (a name the root does not have), with
 // only that file of it if only is given (none if it is empty); sectors: the volume's size,
 // 0 for what it holds plus room to write in when writable. build false: the tree alone, and
-// *cut says whether the entries' limit cut it short; home: sub, whole, is the volume's home
+// *cut says whether the entries' limit cut it short; home: sub, whole, is the volume's home;
+// baseFirst: as vFat.baseFirst; quiet: the log alone is told
 static vFat* vfat_scan_in(const QString& path, bool writable, const QString& sub, const QString& subName, const QString* only, unsigned int sectors,
-		bool build = true, bool* cut = NULL, bool home = false) {
+		bool build = true, bool* cut = NULL, bool home = false, bool baseFirst = false, bool quiet = false) {
 	QFileInfo inf(path);
 	if (!inf.isDir() || !inf.isReadable()) return NULL;
 	vFat* vf = vfat_create();
 	if (!vf) return NULL;
+	vf->baseFirst = baseFirst ? 1 : 0;
 	QByteArray lpath = QDir::cleanPath(inf.absoluteFilePath()).toUtf8();
 	vfat_set_root(vf, lpath.constData(), &vfs_host);
 	unsigned int mtime = inf.lastModified().toMSecsSinceEpoch() / 1000;
 	vfsDrop drop;
 	drop.start = paceClockNs();
+	drop.quiet = quiet;
 	{
 		QMutexLocker lock(&vfsSlowLock);
 		drop.slow = vfsSlowRoots.contains(path);
@@ -475,7 +481,7 @@ static vFat* vfat_scan_in(const QString& path, bool writable, const QString& sub
 	if (drop.big) why << QString("%0 files of 4G and over").arg(drop.big);
 	if (!why.isEmpty()) {
 		xlog(XLG_DISK, XLL_WARN, "folder %s: %i entries taken, left out %s", lpath.constData(), vf->nodes - 1, qPrintable(why.join(", ")));
-		if (conf.zx && build) conf.zx->msg = (char*)" folder only partly fits ";
+		if (conf.zx && build && !quiet) conf.zx->msg = (char*)" folder only partly fits ";
 	}
 	if (!build) {
 		if (cut) *cut = drop.count;
@@ -489,7 +495,7 @@ static vFat* vfat_scan_in(const QString& path, bool writable, const QString& sub
 	}
 	if (!vfat_build(vf, (unsigned int)minsec)) {
 		xlog(XLG_DISK, XLL_WARN, "folder %s: more than a 32G disk holds, not mounted", lpath.constData());
-		if (conf.zx) conf.zx->msg = (char*)" folder too big for a disk ";
+		if (conf.zx && !quiet) conf.zx->msg = (char*)" folder too big for a disk ";
 		vfat_free(vf);
 		return NULL;
 	}
@@ -511,9 +517,10 @@ vFat* vfat_scan_sized(const QString& path, unsigned int sectors) {
 // The Next's card for a program from elsewhere: System/Next's folder base, which never gets a
 // write, with the program's folder sub in its root as subName - the one part that follows the
 // guest, at once, nothing asked - or, cut (only), its file alone; with no home (cut, or no sub:
-// a program inside System/Next itself) all of it stays in memory.
-static vFat* vfat_scan_launch(const QString& base, const QString& sub, const QString& subName, const QString* only) {
-	vFat* vf = vfat_scan_in(base, true, sub, subName, only, 0, true, NULL, true);
+// a program inside System/Next itself) all of it stays in memory. System/Next's part of it is the
+// same for every program and on every computer: a netplay guest makes it of its own (npcard.h).
+static vFat* vfat_scan_launch(const QString& base, const QString& sub, const QString& subName, const QString* only, bool baseFirst) {
+	vFat* vf = vfat_scan_in(base, true, sub, subName, only, 0, true, NULL, true, baseFirst);
 	if (!vf) return NULL;
 	vf->hold = 0;
 	vf->own = 1;
@@ -521,19 +528,24 @@ static vFat* vfat_scan_launch(const QString& base, const QString& sub, const QSt
 	return vf;
 }
 
+vFat* vfat_scan_base(const QString& base, unsigned int sectors) {
+	return vfat_scan_in(base, true, QString(), QString(), NULL, sectors, true, NULL, true, true, true);
+}
+
 // the card sdc_mount_launch put in last, to read again as it was made
 static struct {
 	SDCard* sdc = NULL;
 	QString base, sub, name, only;
 	bool cut = false;
+	bool baseFirst = true;
 } launch;
 
 bool sdc_mount_launch(SDCard* sdc, const QString& base, const QString& sub, const QString& subName, const QString* only, int* entries,
-		std::function<bool(vFat*)> ok) {
+		std::function<bool(vFat*)> ok, bool baseFirst) {
 	if (!sdc) return false;
 	vfat_leave(sdc->vfat);
 	char* msg = conf.zx ? conf.zx->msg : NULL;
-	vFat* vf = vfat_scan_launch(base, sub, subName, only);
+	vFat* vf = vfat_scan_launch(base, sub, subName, only, baseFirst);
 	if (!vf) {
 		vfat_stay(sdc->vfat);
 		return false;
@@ -552,6 +564,7 @@ bool sdc_mount_launch(SDCard* sdc, const QString& base, const QString& sub, cons
 	launch.name = subName;
 	launch.only = only ? *only : QString();
 	launch.cut = (only != NULL);
+	launch.baseFirst = baseFirst;
 	return true;
 }
 
@@ -694,7 +707,7 @@ void sdc_mount_later(SDCard* sdc, const QString& path) {
 static void sdc_mount_again(SDCard* sdc) {
 	if (sdc_launch_in(sdc)) {		// a program's card is made again, not read as a plain folder
 		QString only = launch.only;
-		if (sdc_mount_launch(sdc, launch.base, launch.sub, launch.name, launch.cut ? &only : NULL, NULL)) return;
+		if (sdc_mount_launch(sdc, launch.base, launch.sub, launch.name, launch.cut ? &only : NULL, NULL, nullptr, launch.baseFirst)) return;
 		// reads as no card, still the program's: the user's stays aside, and the next read tries again
 		xlog(XLG_DISK, XLL_WARN, "next: the program's card could not be made again");
 		sdcSetUnread(sdc, launch.base.toLocal8Bit().constData());

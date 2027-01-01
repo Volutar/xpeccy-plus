@@ -1,5 +1,6 @@
 // A folder as an SD card (vfat_scan.cpp): its lock switch over a machine switch and a Hard Reset,
-// which read the folder again, and whether a program's write gets to its files
+// which read the folder again, and whether a program's write gets to its files; the card made for
+// a program from elsewhere, laid out as now and as before 2027.2
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
@@ -58,6 +59,71 @@ static bool write_sector(SDCard* sdc, unsigned lba, int byte) {
 	return res;
 }
 
+// the node at a path on the card, -1 if it is not there
+static int find_node(vFat* vf, const QString& path) {
+	int at = 0;
+	for (const QString& part : path.split('/')) {
+		int i = vf->node[at].child;
+		while ((i >= 0) && (part != QString::fromUtf8(vf->node[i].name))) i = vf->node[i].next;
+		if (i < 0) return -1;
+		at = i;
+	}
+	return at;
+}
+
+static unsigned clust_of(SDCard* sdc, const QString& path) {
+	const int i = find_node(sdc->vfat, path);
+	return (i < 0) ? 0 : sdc->vfat->node[i].clust;
+}
+
+static void check_launch(SDCard* sdc) {
+	QTemporaryDir base, prog;
+	const unsigned day = (20 << 9) | (1 << 5) | 1;		// 2000-01-01
+	QDir(base.path()).mkdir("sys");
+	put_file(base.path() + "/.gitignore", "x");
+	put_file(base.path() + "/readme.txt", QByteArray(5000, 'r'));
+	put_file(base.path() + "/sys/.gitkeep", "x");
+	put_file(base.path() + "/sys/rom.bin", QByteArray(9000, 'b'));
+	put_file(prog.path() + "/game.nex", QByteArray(70000, 'g'));
+	put_file(prog.path() + "/.cfg", "x");
+	auto now = [&](const char* when) {
+		vFat* vf = sdc->vfat;
+		const int rom = find_node(vf, "sys/rom.bin"), nex = find_node(vf, "prog/game.nex");
+		std::printf("%s: ", when);
+		check("System/Next first, dated alike, no name with a dot first", vf->baseFirst && (rom > 0) && (nex > 0)
+			&& (vf->node[rom].clust < clust_of(sdc, "prog")) && (clust_of(sdc, "prog") < vf->node[nex].clust)
+			&& (vf->node[rom].date == day) && (vf->node[nex].date != day)
+			&& (find_node(vf, ".gitignore") < 0) && (find_node(vf, "sys/.gitkeep") < 0));
+	};
+	auto then = [&](const char* when) {
+		vFat* vf = sdc->vfat;
+		const int rom = find_node(vf, "sys/rom.bin");
+		std::printf("%s: ", when);
+		check("as before 2027.2", !vf->baseFirst && (rom > 0) && (clust_of(sdc, "prog/game.nex") < vf->node[rom].clust)
+			&& (vf->node[rom].date != day));
+#ifdef _WIN32		// hidden elsewhere
+		check("...names with a dot first too", (find_node(vf, ".gitignore") > 0) && (find_node(vf, "sys/.gitkeep") > 0));
+#endif
+	};
+	check("a program's card made", sdc_mount_launch(sdc, base.path(), prog.path(), "prog") && sdc_launch_in(sdc));
+	now("a program's card");
+#ifdef _WIN32
+	check("the program's own such names stay", find_node(sdc->vfat, "prog/.cfg") > 0);
+#endif
+	const unsigned rom = clust_of(sdc, "sys/rom.bin"), text = clust_of(sdc, "readme.txt");
+	sdc_remount(sdc);
+	now("read again");
+	check("a program inside System/Next: its files where they were", sdc_mount_launch(sdc, base.path(), QString(), QString())
+		&& (clust_of(sdc, "sys/rom.bin") == rom) && (clust_of(sdc, "readme.txt") == text));
+	check("made as it was for an old snapshot", sdc_mount_launch(sdc, base.path(), prog.path(), "prog", NULL, NULL, nullptr, false));
+	then("an old snapshot's card");
+	sdc_remount(sdc);
+	then("read again");
+	sdc_mount(sdc, base.path());
+	check("the folder as the user's card: as it was", sdc->vfat && !sdc->vfat->baseFirst && !sdc_launch_in(sdc));
+	check("...with a folder put on it too", sdc_mount_over(sdc, prog.path(), "prog") && !sdc->vfat->baseFirst);
+}
+
 int main(int ac, char** av) {
 	QCoreApplication app(ac, av);
 	QTemporaryDir tmp, other;
@@ -97,6 +163,7 @@ int main(int ac, char** av) {
 	check("a program put on the card: locked as it was", sdc_mount_over(sdc, other.path(), "prog") && sdc->lock);
 	sdc_mount(sdc, other.path());
 	check("another folder: unlocked", sdc->vfat && !sdc->lock);
+	check_launch(sdc);
 	sdcDestroy(sdc);
 	return failures ? 1 : 0;
 }

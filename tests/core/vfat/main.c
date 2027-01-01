@@ -3004,10 +3004,31 @@ static void home_add_tree(vFat* vf, int parent, const char* dir) {
 	hl_free(&l);
 }
 
+static int home_first = 0;	// the volumes below as a program's card is made (vFat.baseFirst)
+
+// ...the pinned folder's nodes before the rest, as the app's scan puts them
+static vFat* launch_mount(const char* root, int baseFirst) {
+	char game[1200];
+	vFat* vf = vfat_create();
+	vf->baseFirst = baseFirst;
+	vfat_set_root(vf, root, &host);
+	vfat_add(vf, -1, "", 0, 0, 1);
+	int idx = vfat_add(vf, 0, "game", 0, 1600000000, 1);
+	snprintf(game, sizeof(game), "%s/game", home_parent);
+	vfat_pin(vf, idx, game);
+	vfat_home(vf, idx);
+	home_add_tree(vf, idx, game);
+	home_add_tree(vf, 0, root);
+	vfat_build(vf, 0);
+	vf->writable = 1;
+	return vf;
+}
+
 // the volume's own folder, with home_parent/game pinned in its root as /game and made its home
 static vFat* home_mount(const char* root) {
 	char game[1200];
 	unsigned long long bytes;
+	if (home_first) return launch_mount(root, 1);
 	vFat* vf = scan_folder(root, 0, &bytes);
 	int idx = vfat_add(vf, 0, "game", 0, 1600000000, 1);
 	snprintf(game, sizeof(game), "%s/game", home_parent);
@@ -3152,6 +3173,82 @@ static void sc_home(void) {
 	if (tree_sum(sroot, 1469598103934665603ULL) != base_sum) fail("home rename: the volume's own folder changed");
 	if (tmp_down(sroot)) fail("home rename: temporary names left");
 	home_end();
+}
+
+// every directory's entries in their order, without what the layout gives them: where they
+// lie and their dates
+static unsigned long long names_sum(vFat* vf) {
+	unsigned long long h = 1469598103934665603ULL;
+	unsigned char sec[512];
+	unsigned int s;
+	int i, k;
+	for (i = 0; i < vf->nodes; i++) {
+		if (!vf->node[i].isdir) continue;
+		for (s = 0; s < vf->node[i].nclust * vf->spc; s++) {
+			if (!vfat_peek(vf, vf->partStart + vf->dataStart + (vf->node[i].clust - 2) * vf->spc + s, sec)) fail("names: a sector does not read");
+			for (k = 0; k < 512; k += 32) {
+				if (sec[k + 11] != 0x0f) memset(sec + k + 14, 0, 14);
+				h = sum_add(h, sec + k, 32);
+			}
+		}
+	}
+	return h;
+}
+
+// the sectors of b that differ from a's in clusters 3.. of n, the root's own left out
+static int base_diff(vFat* a, vFat* b, unsigned int n) {
+	unsigned char x[512], y[512];
+	unsigned int s, from = a->partStart + a->dataStart;
+	int res = 0;
+	for (s = a->spc; s < n * a->spc; s++) {
+		if (!vfat_peek(a, from + s, x) || !vfat_peek(b, from + s, y)) fail("base: a sector does not read");
+		if (memcmp(x, y, 512)) res++;
+	}
+	return res;
+}
+
+// a program's card: what is not the program's lies the same whatever the program is, and with
+// none, whenever the files were written; the names stay in the order they had
+static void sc_base_first(void) {
+	vFat *a[2], *b[2], *bare;
+	unsigned int n = 0;
+	int i, k;
+	home_first = 1;
+	home_begin(142);
+	check_guest("base first");
+	vol_check("base first", 1);
+	for (k = 0; k < 2; k++) a[k] = launch_mount(sroot, k);
+	if (names_sum(a[0]) != names_sum(a[1])) fail("base first: another order of names");
+	s_write("game/a much longer one.dat", 90000);	// another program: bigger, more names
+	s_mkdir("game/more");
+	s_write("game/more/x.dat", 5000);
+	home_sync("base first write");
+	for (k = 0; k < 2; k++) b[k] = launch_mount(sroot, k);
+	for (i = 0; i < a[1]->nodes; i++) {
+		const int pin = vf_in_pin(a[1], i);
+		if (!pin) n += a[1]->node[i].nclust;
+		if (!pin && ((a[1]->node[i].date != ((20 << 9) | (1 << 5) | 1)) || a[1]->node[i].time)) fail("base first: %s dated", a[1]->node[i].name);
+		if (pin && ((a[1]->node[i].date != a[0]->node[i].date) || (a[1]->node[i].time != a[0]->node[i].time))) fail("base first: the program's %s lost its date", a[1]->node[i].name);
+	}
+	bare = vfat_create();
+	bare->baseFirst = 1;
+	vfat_set_root(bare, sroot, &host);
+	vfat_add(bare, -1, "", 0, 1, 1);
+	home_add_tree(bare, 0, sroot);
+	for (i = 1; i < bare->nodes; i++) bare->node[i].date++;	// written another day
+	vfat_build(bare, 0);
+	bare->writable = 1;
+	if (!n || base_diff(a[1], b[1], n)) fail("base first: %i sectors differ with another program", base_diff(a[1], b[1], n));
+	if (base_diff(a[1], bare, n)) fail("base first: %i sectors differ with none", base_diff(a[1], bare, n));
+	if (!base_diff(a[0], b[0], n)) fail("base first: nothing to tell it by");
+	for (k = 0; k < 2; k++) {
+		vfat_free(a[k]);
+		vfat_free(b[k]);
+	}
+	vfat_free(bare);
+	home_end();
+	sc_home();
+	home_first = 0;
 }
 
 // the first sector of a file on the volume, by its bytes
@@ -3469,7 +3566,8 @@ static int run_scenarios(const char* root) {
 		{"flush", sc_flush}, {"bigfile", sc_bigfile}, {"parked", sc_parked}, {"links", sc_links}, {"cap", sc_cap},
 		{"outside", sc_outside}, {"sameslot", sc_sameslot}, {"refresh", sc_refresh}, {"refresh_grow", sc_refresh_grow},
 		{"refresh_refuse", sc_refresh_refuse}, {"refresh_hold", sc_refresh_hold}, {"refresh_names", sc_refresh_names},
-		{"refresh_hidden", sc_refresh_hidden}, {"snames", sc_snames}, {"home", sc_home}, {"unread", sc_unread}
+		{"refresh_hidden", sc_refresh_hidden}, {"snames", sc_snames}, {"home", sc_home}, {"base_first", sc_base_first},
+		{"unread", sc_unread}
 	};
 	unsigned int i;
 	int bad = 0;
@@ -3536,6 +3634,7 @@ int main(int argc, char** argv) {
 	{
 		int hb = 0;
 		for (s = 1; s <= seeds; s++) {
+			home_first = s & 1;		// each other one as a program's card is made
 			if (!run_home(2000 + s, ops)) {
 				printf("seed %u: FAIL %s (%i)\n", 2000 + s, failmsg, fails);
 				hb++;
