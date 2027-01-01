@@ -2,6 +2,7 @@
 // which read the folder again, and whether a program's write gets to its files; the card made for
 // a program from elsewhere, laid out as now and as before 2027.2
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QTemporaryDir>
@@ -111,8 +112,16 @@ static void check_launch(SDCard* sdc) {
 	check("the program's own such names stay", find_node(sdc->vfat, "prog/.cfg") > 0);
 #endif
 	const unsigned rom = clust_of(sdc, "sys/rom.bin"), text = clust_of(sdc, "readme.txt");
+	const unsigned long long print = sdc_dir_print(sdc);
 	sdc_remount(sdc);
 	now("read again");
+	check("...the same print", print == sdc_dir_print(sdc));
+	QFile edit(base.path() + "/sys/rom.bin");
+	edit.open(QIODevice::ReadWrite);
+	edit.setFileTime(QDateTime::currentDateTime().addDays(-3), QFileDevice::FileModificationTime);
+	edit.close();
+	sdc_remount(sdc);
+	check("a file of System/Next written since, as long: another print", print != sdc_dir_print(sdc));
 	check("a program inside System/Next: its files where they were", sdc_mount_launch(sdc, base.path(), QString(), QString())
 		&& (clust_of(sdc, "sys/rom.bin") == rom) && (clust_of(sdc, "readme.txt") == text));
 	check("made as it was for an old snapshot", sdc_mount_launch(sdc, base.path(), prog.path(), "prog", NULL, NULL, nullptr, false));

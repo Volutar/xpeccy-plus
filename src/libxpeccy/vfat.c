@@ -517,6 +517,18 @@ int vf_in_pin(vFat* vf, int idx) {
 
 #define VF_BASE_DATE	((20 << 9) | (1 << 5) | 1)	// 2000-01-01, of what baseFirst dates
 
+unsigned long long vfat_base_print(vFat* vf) {
+	unsigned long long res = 0;
+	for (int i = 1; vf->baseFirst && (i < vf->nodes); i++) {
+		if (vf->node[i].isdir || vf->node[i].dead || vf_in_pin(vf, i)) continue;
+		unsigned long long h = 0xcbf29ce484222325ULL;
+		for (unsigned int t = vf->node[i].hmtime >> 1, k = 0; k < 4; k++, t >>= 8)	// by 2 s, as a volume's own
+			h = (h ^ (t & 0xff)) * 0x100000001b3ULL;
+		res += h;
+	}
+	return res;
+}
+
 int vfat_build(vFat* vf, unsigned int minsec) {
 	unsigned int volume, cbytes, need;
 	unsigned long long total;	// (sparse files of 4 GB each sum past 32 bits)

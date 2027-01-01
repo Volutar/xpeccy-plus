@@ -245,7 +245,11 @@ int sdc_has_file(SDCard* sdc, const char* path) {
 }
 
 unsigned long long sdc_dir_print(SDCard* sdc) {
-	return sdc->image ? fat_dir_print(sdc_fat_sector, sdc) : 0;
+	if (!sdc->image) return 0;
+	unsigned long long h = fat_dir_print(sdc_fat_sector, sdc);
+	if (!h || !sdc->vfat) return h;
+	h += vfat_base_print(sdc->vfat);
+	return h ? h : 1;
 }
 
 // 0 when the sector was refused: a folder or an image file that would not take it

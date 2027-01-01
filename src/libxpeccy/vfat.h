@@ -147,6 +147,8 @@ int vfat_pin_file(vFat*, int pin);
 int vfat_add(vFat*, int parent, const char* name, unsigned int size, unsigned int mtime, int isdir);
 // lay the tree out on a volume of at least minsec sectors; 0 on failure
 int vfat_build(vFat*, unsigned int minsec);
+// with baseFirst, the write times of the files it dates alike, summed up: no directory has them. 0 without
+unsigned long long vfat_base_print(vFat*);
 // fill one 512-byte sector; 0 if the LBA is outside the volume, or its file could not be read
 int vfat_read(vFat*, unsigned int lba, unsigned char* dst);
 // ...not for the guest: a look at the volume, which marks nothing
