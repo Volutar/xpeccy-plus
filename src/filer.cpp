@@ -996,7 +996,9 @@ static int load_next(Computer* comp, const char* name, int snx) {
 	if (!here.isEmpty()) {
 		QString rel = QDir(here).relativeFilePath(inf.absolutePath());
 		if (rel == ".") rel.clear();
-		if (!xm_next_launch(inf.fileName(), here, QString(), QString(), NULL, NULL, names(rel, true))) {
+		// that card leaves out names with a dot first, unless it is laid out as before 2027.2
+		const bool dot = ('/' + rel + '/' + inf.fileName()).contains("/.");
+		if (!xm_next_launch(inf.fileName(), here, QString(), QString(), NULL, NULL, names(rel, true), !dot)) {
 			if (res != ERR_OK) return refused();
 			xlog(XLG_FILE, XLL_WARN, "next: %s cannot be read", here.toUtf8().constData());
 			return ERR_CANT_OPEN;
