@@ -12,6 +12,7 @@
 #include <sys/types.h>
 
 #include <algorithm>
+#include <atomic>
 #include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
@@ -20,6 +21,7 @@
 #include <deque>
 #include <mutex>
 #include <random>
+#include <system_error>
 #include <tuple>
 #include <zlib.h>
 
@@ -668,6 +670,46 @@ void npc_own_find(const npcManifest& m, std::vector<uint32_t>* want, vFat* vf, c
 	}
 	free(buf);
 	want->swap(left);
+}
+
+struct npcAhead::work {
+	vfHost host{};
+	std::function<bool()> stop;
+	std::vector<std::string> files;
+	std::atomic<size_t> next{0};
+	std::atomic<bool> end{false};
+	std::vector<xStdThread> th;
+	void run();
+};
+
+void npcAhead::work::run() {
+	std::vector<char> buf(1 << 18);
+	for (size_t i = next++; i < files.size(); i = next++) {
+		if (end || stop()) return;
+		FILE* file = host.open ? host.open(host.ctx, files[i].c_str(), "rb") : fopen(files[i].c_str(), "rb");
+		if (!file) continue;
+		while ((fread(buf.data(), 1, buf.size(), file) == buf.size()) && !end && !stop()) {}
+		fclose(file);
+	}
+}
+
+#define NPC_AHEAD_THREADS	4
+
+npcAhead::npcAhead(vFat* vf, const std::function<bool()>& stop) : w(new work) {
+	if (!vf) return;
+	w->host = vf->host;
+	w->stop = stop;
+	vfat_files(vf, [](void* ctx, const char* path, unsigned int) {((std::vector<std::string>*)ctx)->push_back(path);}, &w->files);
+	work* p = w.get();
+	w->th.reserve(NPC_AHEAD_THREADS);
+	try {
+		for (int i = 0; i < NPC_AHEAD_THREADS; i++) w->th.push_back(xStdThread([p]() {p->run();}));
+	} catch (const std::system_error&) {}		// no thread to be had: the find reads them itself
+}
+
+npcAhead::~npcAhead() {
+	w->end = true;
+	for (xStdThread& t : w->th) t.join();
 }
 
 int npc_own_put(const npcManifest& m, std::vector<uint32_t>* want, npcOwn* own) {

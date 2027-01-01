@@ -557,7 +557,10 @@ bool MainWin::netOwnStart(int peer, uint32_t serial, const npcManifest& m, const
 			for (const QString& dir : dirs) {
 				if (left.empty() || stop()) break;
 				vFat* vf = vfat_scan_base(dir, m.sectors);
-				npc_own_find(m, &left, vf, stop, &look->own);
+				{
+					npcAhead ahead(vf, stop);
+					npc_own_find(m, &left, vf, stop, &look->own);
+				}
 				vfat_free(vf);
 			}
 		}, [this, look]() {netOwnEnd(look, true);});

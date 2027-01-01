@@ -6,6 +6,7 @@
 // own. Takes a scratch folder for its files.
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -13,6 +14,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "../../../src/xcore/npcard.h"
@@ -214,7 +216,10 @@ static void own_parts(const std::string& dir) {
 		vFat* vf = own_volume(base, "", 1500000000, sectors);	// written another day
 		npcOwn own;
 		int looks = 0;
-		npc_own_find(now, &want, vf, [&]() {return stops && (++looks >= stops);}, &own);
+		{
+			npcAhead ahead(vf, []() {return false;});
+			npc_own_find(now, &want, vf, [&]() {return stops && (++looks >= stops);}, &own);
+		}
 		vfat_free(vf);
 		const int found = (int)own.got.size();
 		if (later) {		// the host's machine wrote into a part meanwhile: another STATE
@@ -266,6 +271,21 @@ static void own_parts(const std::string& dir) {
 		int looks = 0;
 		npc_own_find(im, &want, vf, [&]() {looks++; return false;}, &own);
 		std::printf("  %s: %i found, %i left, %i MB read\n", old ? "an older layout" : "a card made elsewhere", (int)own.got.size(), (int)want.size(), looks * 64 / (int)SDC_PART);
+		vfat_free(vf);
+	}
+	// its files read through ahead: each opened once; told to stop, none
+	for (int stop = 0; stop < 2; stop++) {
+		vFat* vf = own_volume(same, "", 1500000000, m.sectors);
+		static std::atomic<int> opens;
+		opens = 0;
+		vf->host.open = [](void*, const char* path, const char* mode) {opens++; return fopen(path, mode);};
+		int files = 0;
+		vfat_files(vf, [](void* ctx, const char*, unsigned int) {++*(int*)ctx;}, &files);
+		{
+			npcAhead ahead(vf, [stop]() {return stop != 0;});
+			for (int i = 0; (i < 500) && !stop && (opens < files); i++) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		}
+		std::printf("  read ahead%s: %i of %i files opened\n", stop ? ", stopped" : "", (int)opens, files);
 		vfat_free(vf);
 	}
 	// a file of it gone since it was listed: no part with it

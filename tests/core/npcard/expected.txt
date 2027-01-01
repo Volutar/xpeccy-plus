@@ -47,6 +47,8 @@
   a STATE after it: 10 lacked, 6 found, 5 taken, 5 asked for, 5 sent, the card alike
   a card made elsewhere: 0 found, 10 left, 1 MB read
   an older layout: 1 found, 9 left, 10 MB read
+  read ahead: 3 of 3 files opened
+  read ahead, stopped: 0 of 3 files opened
   a file gone: 2 found, 8 left
 == extras
   none: 1 byte

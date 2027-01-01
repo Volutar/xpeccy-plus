@@ -135,6 +135,17 @@ struct npcOwn {
 // program's own files
 #define NPC_OWN_MISSES	8
 void npc_own_find(const npcManifest& m, std::vector<uint32_t>* want, vFat* vf, const std::function<bool()>& stop, npcOwn* own);
+// Beside it, while it lives: vf's files read through by threads of its own, so that the find has them
+// from the system's cache - the first open of thousands of files, each scanned for viruses, takes seconds
+struct npcAhead {
+	npcAhead(vFat* vf, const std::function<bool()>& stop);		// stop: asked on those threads too
+	~npcAhead();
+	npcAhead(const npcAhead&) = delete;
+	npcAhead& operator=(const npcAhead&) = delete;
+private:
+	struct work;
+	std::unique_ptr<work> w;
+};
 // ...kept for the next npc_guest_make, on its thread: those in want, out of it then, that are
 // still m's (the newest STATE's). How many; the rest go
 int npc_own_put(const npcManifest& m, std::vector<uint32_t>* want, npcOwn* own);
