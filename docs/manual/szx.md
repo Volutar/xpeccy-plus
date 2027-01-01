@@ -296,7 +296,9 @@ all where the board keeps them. A 1 MB or 2 MB file sets the memory size of the
                           folder there)
   qword print             with b1: every file and folder by its name (the long one, without
                           case), a file's size and write time - not where they lie, the order
-                          or the folders' times; 0 none
+                          or the folders' times; 0 none. With b3, System/Next's files read
+                          as written on 2000-01-01, and the sum of a hash of each one's
+                          write time on the computer is added
 ```
 
 - `ESP ` - the ESP-01 module, which runs outside the machine: its UART, boot, the command
