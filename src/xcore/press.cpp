@@ -1,6 +1,7 @@
 #include "press.h"
 
 #include <string.h>
+#include <algorithm>
 #include <vector>
 
 #include "xcore.h"
@@ -80,8 +81,9 @@ void press_set(Computer* comp, xPress& p, int down) {
 
 struct heldPress {
 	xPress p;
-	int left;
+	int left;		// frame ends to go, 0: till it is let go of
 	bool down;
+	bool up;		// let go of: up at the next frame end
 };
 
 static std::vector<heldPress> prsList;
@@ -147,13 +149,72 @@ static QString press_why(Computer* comp, const QString& key, const xPress& p) {
 	return QString("%0: not a key").arg(key);
 }
 
+// Keys written together are pressed in one step, and each let go of by itself
+static std::vector<xPress> press_apart(const xPress& p) {
+	if (p.kind != PRS_KEYS) return {p};
+	std::vector<xPress> res;
+	for (size_t i = 0; i < p.keys.size(); i++) {
+		if (p.keys.find(p.keys[i]) != i) continue;
+		res.push_back(p);
+		res.back().keys = p.keys[i];
+	}
+	return res;
+}
+
+static void press_mark(size_t i) {
+	if (prsList[i].down) prsList[i].up = true;
+	else prsList.erase(prsList.begin() + i);
+}
+
+// Let go of p, of a joystick whatever it holds. false: held nowhere
+static bool press_let(const xPress& p) {
+	bool met = false;
+	for (size_t i = prsList.size(); i-- > 0;) {
+		const heldPress& h = prsList[i];
+		if (h.up || (h.p.kind != p.kind) || (h.p.id != p.id) || (h.p.keys != p.keys)) continue;
+		press_mark(i);
+		met = true;
+	}
+	return met;
+}
+
 QString press_add(Computer* comp, const QString& key, int frames) {
 	const xPress p = press_parse(key.toStdString());
 	const QString why = press_why(comp, key, p);
 	if (!why.isEmpty()) return why;
-	if (prsList.size() >= PRESS_COUNT) return QString("Too many keys and buttons are held already");
-	prsList.push_back({p, frames, false});
+	const bool joy = (p.kind == PRS_JOY) || (p.kind == PRS_JOYB);
+	std::vector<xPress> add = press_apart(p);
+	if (!frames && !joy) {			// held so already: nothing more to hold
+		add.erase(std::remove_if(add.begin(), add.end(), [](const xPress& a) {
+			return std::any_of(prsList.begin(), prsList.end(), [&](const heldPress& h) {
+				return !h.left && !h.up && (h.p.kind == a.kind) && (h.p.id == a.id) && (h.p.keys == a.keys);
+			});
+		}), add.end());
+	}
+	int count = (int)add.size();
+	for (const heldPress& h : prsList) count += !h.up && !(joy && (h.p.kind == p.kind));
+	if (count > PRESS_COUNT) return QString("Too many keys and buttons are held already");
+	if (joy) press_let(p);			// what it held before
+	for (const xPress& a : add) prsList.push_back({a, frames, false, false});
 	return QString();
+}
+
+QString press_release(const QString& key) {
+	if (key == "all") {
+		for (size_t i = prsList.size(); i-- > 0;) press_mark(i);
+		return QString();
+	}
+	xPress p = press_parse(key.toStdString());
+	if ((key == "joy") || (key == "joyb")) {
+		p = xPress();
+		p.kind = (key == "joy") ? PRS_JOY : PRS_JOYB;
+	} else if ((p.kind == PRS_JOY) || (p.kind == PRS_JOYB)) {
+		return QString("Use %0 none to let go of the joystick").arg((p.kind == PRS_JOY) ? "joy" : "joyb");
+	}
+	QString none;
+	for (const xPress& a : press_apart(p))
+		if (!press_let(a)) none += (p.kind != PRS_KEYS) ? key : (a.keys == " ") ? "_" : a.keys.c_str();
+	return none.isEmpty() ? none : QString("%0 is not held by a command").arg(none);
 }
 
 // A contact that two of them hold goes down with the first and up with the last; the matrix
@@ -198,7 +259,7 @@ void press_frame(Computer* comp) {
 		if (!h.down) {
 			press_put(comp, h.p, 1, prsList.size());
 			h.down = true;
-		} else if (--h.left <= 0) {
+		} else if (h.up || (h.left && (--h.left <= 0))) {
 			xPress p = h.p;
 			prsList.erase(prsList.begin() + i);
 			press_put(comp, p, 0, prsList.size());

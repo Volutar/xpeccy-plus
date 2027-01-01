@@ -107,6 +107,7 @@ struct xCommands {
 	static void overclock(const xCmdCall& c);
 	static void toggle(const xCmdCall& c);
 	static void press(const xCmdCall& c);
+	static void release(const xCmdCall& c);
 	static void exec(const xCmdCall& c);
 	static void help(const xCmdCall& c);
 	static void info(const xCmdCall& c);
@@ -241,19 +242,45 @@ static void machine_write(bool touch, F run) {
 	emu_unlock();
 }
 
-// key KEYS [N], joy ROWS [N], joyb ROWS [N]. The frames are decimal at the port too
+// a number of frames, decimal at the port too; 0: none there
+static bool read_frames(const xCmdCall& c, int i, int most, int* res) {
+	*res = 0;
+	if (c.prm.size() <= i) return true;
+	bool ok = false;
+	const int n = c.prm[i].toInt(&ok);
+	if (ok && (c.prm.size() == i + 1) && (n >= 1) && (n <= most)) {
+		*res = n;
+		return true;
+	}
+	c.fail(QString("%0: the number of frames is 1 to %1").arg(c.prm.mid(i).join(' ')).arg(most));
+	return false;
+}
+
+// press KEYS [N], joy ROWS [N], joyb ROWS [N]; joy none
 void xCommands::press(const xCmdCall& c) {
-	int frames = PRESS_HOLD;
-	bool ok = (c.prm.size() < 4);
-	if (ok && (c.prm.size() == 3)) frames = c.prm[2].toInt(&ok);
-	if (!ok || (frames < 1) || (frames > PRESS_MAX)) {
-		c.fail(QString("%0: the number of frames is 1 to %1").arg(c.prm.mid(2).join(' ')).arg(PRESS_MAX));
+	int frames;
+	if (!read_frames(c, 2, PRESS_MAX, &frames)) return;
+	const bool key = (c.name == "press");
+	const bool none = !key && (c.prm[1] == "none");
+	if (none && frames) {
+		c.fail(QString("%0 none takes no number of frames").arg(c.name));
 		return;
 	}
+	QString why;
 	emu_lock();
-	const QString why = press_add(c.comp, (c.name == "key") ? c.prm[1] : c.name + ":" + c.prm[1], frames);
+	if (none) press_release(c.name);
+	else why = press_add(c.comp, key ? c.prm[1] : c.name + ":" + c.prm[1], frames);
 	emu_unlock();
 	if (!why.isEmpty()) c.fail(why);
+}
+
+void xCommands::release(const xCmdCall& c) {
+	QStringList why;
+	emu_lock();
+	for (const QString& key : c.prm.mid(1)) why << press_release(key);
+	emu_unlock();
+	for (const QString& text : why)
+		if (!text.isEmpty()) c.fail(text);
 }
 
 // A name out of a script may be anyone's, as one in a Debugger session: no shortcut, no device, and
@@ -649,9 +676,10 @@ const std::vector<xCommand>& xCommands::all() {
 		{"dump", "", "ADR [ROWS]", "Show memory, 16 bytes per row", 1, CMF_OLD | CMF_COMMA, dump},
 		{"disasm", "", "ADR [ROWS]", "Show memory as instructions", 1, CMF_OLD | CMF_COMMA, disasm},
 		{"asm", "", "ADR INSTRUCTION", "Write an instruction to memory", 2, CMF_OLD | CMF_WRITE, assemble},
-		{"key", "", "KEYS [N]", "Hold keys for N frames (4 by default)", 1, CMF_COMMA, press},
-		{"joy", "", "BUTTONS [N]", "Hold joystick buttons, such as up+fire, for N frames (4 by default)", 1, CMF_COMMA, press},
-		{"joyb", "", "BUTTONS [N]", "Hold the second joystick's buttons for N frames (4 by default)", 1, CMF_COMMA, press},
+		{"press", "", "KEYS [N]", "Hold keys for N frames, or until release", 1, CMF_COMMA, press},
+		{"release", "", "KEYS...", "Let go of keys that commands hold (all for everything)", 1, CMF_COMMA, release},
+		{"joy", "", "BUTTONS [N]", "Hold joystick buttons, such as up+fire, for N frames, or until the next joy", 1, CMF_COMMA, press},
+		{"joyb", "", "BUTTONS [N]", "Hold the second joystick's buttons for N frames, or until the next joyb", 1, CMF_COMMA, press},
 		{"exec", "", "FILE", "Run the commands in a text file", 1, CMF_TEXT, exec},
 		{"clear", "", "", "Empty the Console", 0, 0, [](const xCmdCall& c) {c.win->osdLog.clear();}},
 		{"exit", "", "", "Close the Console", 0, 0, [](const xCmdCall& c) {if (c.win->consoleDown()) c.win->conToggle();}},
