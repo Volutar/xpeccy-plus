@@ -11,6 +11,8 @@ These are the names the [Console](tools.md#console) knows. The
 - `""` stands for an empty text.
 - Names can be typed in capital or small letters.
 - A bezel, a shader, a palette or a style can go without its file extension.
+- The memory commands except `asm`, and also `setreg`, `key`, `joy` and `joyb`, take a comma
+  between the values too, as BASIC does: `poke 32768,5`.
 
 ## Files with commands
 
@@ -77,6 +79,9 @@ The control port changes no settings while the Options window is open.
 | `dump ADR [ROWS]` | Show memory, 16 bytes per row |
 | `disasm ADR [ROWS]` | Show memory as instructions |
 | `asm ADR INSTRUCTION` | Write an instruction to memory |
+| `key KEYS [N]` | Hold keys for N frames (4 by default) |
+| `joy BUTTONS [N]` | Hold joystick buttons, such as up+fire, for N frames (4 by default) |
+| `joyb BUTTONS [N]` | Hold the second joystick's buttons for N frames (4 by default) |
 | `exec FILE` | Run the commands in a text file |
 | `clear` | Empty the Console |
 | `exit` | Close the Console |
@@ -88,6 +93,40 @@ In the Console, the numbers in the memory commands are read as in the
 [Debugger](debugger.md): `#8000`, `$8000` and `0x8000` are hex, and `32768` is decimal. An
 address can also be a label, or a register as `.HL`. On the control port, a number with no
 sign is hex.
+
+## Keys and joysticks
+
+```{index} key, joy, joyb, scripts; keys and joysticks
+```
+
+`key`, `joy` and `joyb` press keys and the joysticks for a script, or for you in the Console.
+`N` is how long to hold them, in frames of the machine, from 1 to 3000, always a decimal number.
+Without it, they are held for 4 frames.
+
+```
+key p 5
+key C1
+joy up+fire 10
+```
+
+- **Keys** are digits and small letters, `E` for Enter, `C` for Caps Shift, `S` for Symbol Shift
+  and `_` for Space. Those written together are pressed together: `C1` is Caps Shift and 1.
+- **The joystick** takes `up`, `down`, `left`, `right`, `fire` and `fire2` to `fire4`, joined by
+  `+`. A ZX Spectrum Next also has `x`, `y`, `z` and `mode`.
+- **The NMI button** is `key nmi`.
+- **A key of the PC keyboard**, for a ZX Evolution or a ZX Spectrum Next, is `pc:` and its name
+  in the keyboard layout: `key pc:F1`, `key pc:UP`, `key pc:ENT`.
+
+A command does not wait for its keys to go up, so keys and a joystick can be held at once. The
+frames are the machine's: a press lasts as long in Fast Mode, and a pause stops the count. A
+reset, a snapshot, another machine or a rewind lets go of everything.
+
+The same key pressed again at once may look to the machine like one long press, so leave it some
+frames between two of them.
+
+The joystick has to be on in **Options > Machine**. In netplay these are your own keys and
+joystick, for a guest as well. What a guest holds stays down when the host resets the machine, and
+goes up when its frames are over.
 
 ## Actions
 
