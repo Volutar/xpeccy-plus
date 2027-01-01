@@ -677,10 +677,8 @@ void MainWin::updateWindow() {
 	const QSize screenSize = fsRoom();
 	vid_set_dpr(widgetDpr(this));
 	vid_set_fit(QSize());
-	// (the window's bars and frame: what it has round this widget)
-	const QSize bars = (frame->frameGeometry().size() - size()).expandedTo(QSize(0, 0));
-	if (QScreen* scr = frame->screen())
-		vid_set_bezel_most(scr->availableGeometry().size() - bars);
+	const QSize bars = barsRound();
+	setBezelMost();
 	vid_upd_scale(screenSize);		// the picture and window use the same monitor
 	const QSize zoomSize(drawRoomW, drawRoomH);	// windowed: the zoom's size, a cabinet's margins with it
 	// on the way out, asked before the bars come back: the resize they make takes the
@@ -846,8 +844,7 @@ void MainWin::updateWindow() {
 	cabLaid = cab;
 	picLaid = picTop();
 	// a cabinet held to the screen with bars measured before they showed (out of fullscreen, a bar on): once more
-	const bool barsMoved = bezelOn && !conf.vid.fullScreen
-		&& ((frame->frameGeometry().size() - size()).expandedTo(QSize(0, 0)) != bars);
+	const bool barsMoved = bezelOn && !conf.vid.fullScreen && (barsRound() != bars);
 	if (barsMoved && !barsAgain) QTimer::singleShot(0, this, &MainWin::updateWindow);
 	barsAgain = barsMoved && !barsAgain;
 	frameSeen = frame->size();
@@ -2690,9 +2687,21 @@ void MainWin::fitWindow() {
 	emit s_keywin_snap();
 }
 
+// the window's bars and frame: what it has round this widget
+QSize MainWin::barsRound() {
+	return (frame->frameGeometry().size() - size()).expandedTo(QSize(0, 0));
+}
+
+// the most the window's screen leaves for the picture and its cabinet
+void MainWin::setBezelMost() {
+	if (QScreen* scr = frame->screen())
+		vid_set_bezel_most(scr->availableGeometry().size() - barsRound());
+}
+
 // the picture fitted again to the window as it is, at its screen's scale now
 void MainWin::refitPicture() {
 	vid_set_dpr(widgetDpr(this));
+	setBezelMost();
 	vid_set_fit(size());
 	picLaid = picTop();
 	refit = 1;

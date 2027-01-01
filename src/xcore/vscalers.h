@@ -147,10 +147,12 @@ typedef struct {
 	int px, py, pw, ph;	// the picture in device pixels, at dpr; py from the bottom
 	int devW, devH;		// the room in device pixels
 } vidFit;
-// intScale: a whole number of device pixels per dot, as many as fit (keepRatio only)
-vidFit vid_fit(Video* vid, int mode, const QSize& room, int zoom, int keepRatio, int intScale, int fillBorder,
+// step: Integer Scale's whole number of device pixels per dot, 0: not whole (keepRatio only)
+vidFit vid_fit(Video* vid, int mode, const QSize& room, int zoom, int keepRatio, int step, int fillBorder,
 	double xscale, double dpr);
-// ...with the cabinet in use round the picture: its margins are in the room too
+// ...with the cabinet in use round the picture: its margins are in the room too. intScale: the
+// largest step that fits. zoom: the one chosen; up to it Integer Scale lets the screen cut the
+// cabinet. 0 (fullscreen): never cut
 vidFit vid_fit_cab(Video* vid, int mode, const QSize& room, int zoom, int keepRatio, int intScale, int fillBorder,
 	double xscale, double dpr, QRect* glass = nullptr, double* unit = nullptr);
 // The GUI supplies the current monitor size in logical pixels; setters reuse it.

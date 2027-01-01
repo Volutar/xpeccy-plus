@@ -102,11 +102,13 @@ already running. `foldcard-check` puts a folder in as an SD card, reads it again
 it, locked and not. `libpic-check` reads the Online Library's pictures, good and bad files, and
 `zxart-check` its other source: ZXArt's answers, bad ones too, and the download of its list.
 `slides-check` is the slide show's queue of pictures over answers made there, `tunes-check` its
-music: which tune is next, and small Ogg Vorbis files played, damaged and hostile ones too:
+music: which tune is next, and small Ogg Vorbis files played, damaged and hostile ones too.
+`fitcab-check` is the picture's place in a window with a bezel: Integer Scale's step as the
+window grows, over the shipped bezels:
 
 ```
 cmake -S tests -B build/out/tests-qt -DXPECCY_QT_TESTS=ON -DQTVERSION=6 -DCMAKE_PREFIX_PATH=<Qt prefix> -DSDL2_INCLUDE_DIR=<SDL2 include>
-cmake --build build/out/tests-qt --target labels-check watches-check foldcard-check single-check libpic-check zxart-check slides-check tunes-check
+cmake --build build/out/tests-qt --target labels-check watches-check foldcard-check single-check libpic-check zxart-check slides-check tunes-check fitcab-check
 ctest --test-dir build/out/tests-qt --output-on-failure
 ```
 

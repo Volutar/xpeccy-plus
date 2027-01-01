@@ -5563,7 +5563,8 @@ int SetupWin::fitKeep() {
 // where the picture goes in the main window with this page's settings, the cabinet round it
 vidFit SetupWin::pageFit() {
 	int fill = getRFIData(ui.cbSideFill);
-	return vid_fit_cab(conf.zx->vid, ui.bszsld->value(), vid_room(ui.cbFullscreen->isChecked()), getRFIData(ui.cbScale),
+	const bool full = ui.cbFullscreen->isChecked();
+	return vid_fit_cab(conf.zx->vid, ui.bszsld->value(), vid_room(full), full ? 0 : getRFIData(ui.cbScale),
 		fitKeep(), fitInt(), (fill & SFILL_BORDER) ? 1 : 0, conf.zx->hw->xscale,
 		main_dpr(this));
 }
