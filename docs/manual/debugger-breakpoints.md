@@ -112,27 +112,32 @@ to the line under the cursor, without a breakpoint in the list (see
 
 ![Breakpoint marks in the listing](images/dbg-brk-marks.png)
 
-A line with a breakpoint has a mark before its address, and its text is in the breakpoint
-color. The line at PC keeps its own color.
+A line with a breakpoint has a mark before its address. If the breakpoint is on, the text of
+the line is in the breakpoint color too, except on the line at PC, which keeps its own color.
 
 | Mark | Breakpoint |
 |---|---|
 | disc | **Fetch** |
 | square | **Read** or **Write** |
 | diamond | does not stop the machine: its action is **Counter** or **Screen dump** |
-| hollow | switched off |
-| with a dot inside | has a condition |
+| any shape, hollow | switched off |
+| any shape, with a dot inside | has a condition |
 
-If several breakpoints watch the same byte, there is one mark for them all. Hold the mouse
-over it to see each of them, with its address, condition and count.
+If several breakpoints watch the same byte, there is one mark for them all. It shows those
+that stop the machine; if there are none, those that do not stop it; and if all are off,
+those. Hold the mouse over the mark to see every breakpoint there, with its address,
+condition and count.
 
-Click the place of the mark:
+A click to the left of the address:
 
-- with no mark there, to set a **Fetch** breakpoint on the memory cell;
-- on a hollow mark, to switch its breakpoints on;
-- on any other mark, to delete the breakpoint. A breakpoint on a range, or one with a
-  condition, a log, a span or an action other than **Debugger**, is switched off instead, so a
-  click never loses what you typed in.
+- sets a **Fetch** breakpoint on the memory cell if there is no mark;
+- switches the breakpoints on if the mark is hollow;
+- deletes the breakpoints if the mark is solid. Those on a range, or with a condition, a log,
+  a span or an action other than **Debugger**, are switched off instead, so a click never
+  loses what you typed in.
+
+A breakpoint set by [DeZog](debugger-dezog.md) has a mark too, and its tip says so. A click
+there sets, deletes or switches your own breakpoints only.
 
 ## The Breakpoints panel
 
