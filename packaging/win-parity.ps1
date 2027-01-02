@@ -61,7 +61,7 @@ function Invoke-Case($app, $case) {
 		# only what the last run changed is copied back, the dates with it
 		robocopy $master $c /MIR /COPY:DAT /DCOPY:T /R:0 /NFL /NDL /NJH /NJS /NP | Out-Null
 		if ($LASTEXITCODE -ge 8) { throw "robocopy failed ($LASTEXITCODE)" }
-		$cl += @('--sdcard', $c)
+		$cl += @('--sdcard', $c, '--next-system', $c)
 		if ($case.next) { $cl += Join-Path $c $case.next }
 	}
 	$cl += @('--bench', $Frames, '--bench-full', '--bench-hash')
