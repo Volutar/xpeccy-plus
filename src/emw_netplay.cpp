@@ -108,7 +108,7 @@ void MainWin::netSendHello() {
 	o.u8(NPW_HELLO);
 	net_build_put(o, net_own_build());
 	o.str(xm_signature());
-	o.u8((net_join_role == NPRO_OBSERVE) ? NPHF_OBSERVE : (net_join_role == NPRO_NAV) ? NPHF_NAV : 0);
+	o.u8(NPHF_LIST | ((net_join_role == NPRO_OBSERVE) ? NPHF_OBSERVE : (net_join_role == NPRO_NAV) ? NPHF_NAV : 0));
 	o.u64(np_sync_print());
 	np_send(NP_HOST_ID, NPW_CHAN, o.b.data(), o.b.size(), true);
 }
@@ -276,7 +276,7 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		}
 		const bool fresh = (!np_sync_on());
 		np_sync_host_start(conf.zx);
-		np_sync_admit(peer, slot);
+		np_sync_admit(peer, slot, hf & NPHF_LIST);
 		// --role's for the host: from the session's start, its own to change after
 		if (fresh && (net_host_role >= 0)) netSetHostRole(net_host_role);
 		netSendRoster();
@@ -429,6 +429,11 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		if (ok && (st.card == NPC_CARD)) {
 			sdcMem* made = nullptr;
 			std::vector<uint32_t> want;
+			uint32_t cameAs;
+			uint64_t got, total;
+			int parts, of;
+			npc_guest_progress(&cameAs, &got, &total, &parts, &of);
+			const bool came = of && (cameAs == st.cardSerial);
 			emu_lock();
 			bool in = npc_guest_make(st.cardSerial, st.cardMap, conf.zx->sdc, &made, &want);
 			emu_unlock();
@@ -450,14 +455,23 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 				return;
 			}
 			if (!in) {
+				// not an answer: a new card's list alone, one that went to all before the host
+				// had this side's ask, or another program's while the look goes on
+				const bool answer = came && netCardAsked;
+				if (came) netCardAsked = false;
+				if (answer ? (++netCardWants > NPC_WANT_MAX) : (++netCardLists > NPC_LIST_MAX)) {
+					netLeaveSaying("Left the session. The host's SD card arrived incomplete");
+					return;
+				}
 				if (!netOwnStart(peer, st.cardSerial, st.cardMap, want)) netCardAsk(peer, st.cardSerial, want);
 				return;
 			}
-			netCardWants = 0;
 			made->ro = st.cardMap.ro;	// the lock switch comes with the SZX
 			card.reset(made);
 		}
 		netOwnStop();
+		netOwnLooked = netCardAsked = false;		// the host's next card may have more of it
+		netCardWants = netCardLists = 0;
 		// the frames on a guess put right on the machine they ran on, and no frame more before
 		// the STATE goes in: the lock is let go only for a switch of machines (the old one's go),
 		// and no frame runs meanwhile
@@ -533,18 +547,15 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 
 // guest: the host sends the machine again with these parts of its card
 void MainWin::netCardAsk(int peer, uint32_t serial, const std::vector<uint32_t>& want) {
-	if (++netCardWants > NPC_WANT_MAX) {
-		netLeaveSaying("Left the session. The host's SD card arrived incomplete");
-		return;
-	}
 	xlog(XLG_NET, XLL_WARN, "netplay: %i parts of the host's SD card lacking: asked again", (int)want.size());
+	netCardAsked = true;
 	np_sync_card_want(peer, serial, want);
 }
 
-// false: nothing to look in, or looked already
+// false: nothing to look in, looked already, or too little to look for
 bool MainWin::netOwnStart(int peer, uint32_t serial, const npcManifest& m, const std::vector<uint32_t>& want) {
 	if (!netOwn) {
-		if (netOwnLooked) return false;
+		if (netOwnLooked || (want.size() < NPC_LIST_MIN)) return false;
 		netOwnLooked = true;
 		const QStringList dirs = sn_system_here();
 		if (dirs.isEmpty()) return false;
@@ -887,7 +898,8 @@ void MainWin::netUpdate() {
 	// host when the last guest has gone
 	if ((st.role == NP_ROLE_GUEST) && (st.state == NP_UP) && (netHelloFor != st.attempt)) {
 		netHelloFor = st.attempt;
-		netCardWants = -1;		// the first STATE has the card's list alone: its ask is not counted
+		netCardWants = netCardLists = 0;
+		netCardAsked = false;
 		npc_guest_drop();		// parts of a link before this one
 		netOwnStop();
 		netOwnLooked = false;
@@ -934,7 +946,7 @@ void MainWin::netUpdate() {
 		netRosterSent.clear();
 		netRoster.clear();
 		netPeerBuild.clear();
-		netCardWants = 0;
+		netCardWants = netCardLists = 0;
 		netCardOut.clear();
 		netCardOutSeen.clear();
 		netCardOutAt.clear();

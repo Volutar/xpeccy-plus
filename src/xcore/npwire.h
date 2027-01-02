@@ -64,6 +64,7 @@ enum {NPPA_ASKED = 1, NPPA_WAIT, NPPA_NO, NPPA_YOURS, NPPA_HOSTS};
 
 #define NPHF_OBSERVE	1		// HELLO: it joins to observe, with no slot
 #define NPHF_NAV	2		// ...to navigate: no slot, its pointer shown
+#define NPHF_LIST	4		// ...it takes a new card's list alone in the middle of a session too, and asks
 
 // a hold's reason; a guest takes one past its own as NPH_OTHER
 enum {NPH_PAUSE = 1, NPH_LOADING, NPH_OTHER, NPH_FAST, NPH_LOST};

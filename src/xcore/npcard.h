@@ -25,6 +25,8 @@ struct npwGet;
 #define NPC_PART_BYTES	(SDC_PART * 512)
 #define NPC_HELD_MAX	(NPC_PARTS_MAX + 64)	// a guest's parts at most, the machine's writes with them: 320 MB
 #define NPC_WANT_MAX	3			// a guest's asks for parts in a row before it gives up
+#define NPC_LIST_MAX	32			// ...and STATEs in a row that lacked parts and answered no ask
+#define NPC_LIST_MIN	8			// parts worth a list first in the session, and a look in the guest's own System/Next
 
 struct npcHash {
 	uint8_t b[16];

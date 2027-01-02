@@ -1059,10 +1059,12 @@ unsigned long long np_bench_finish(Computer* comp) {
 #define NPL_FAR_HOST	6000		// guest: the host's records past this are taken when it is nearer
 #define NPL_SUM_DROP	3		// host: a guest's sums apart this many times running: let go
 #define NPL_STATE_MAX	(64u << 20)	// a STATE opened: its bytes at most
+#define NPL_ASKS_NS	2000000000LL	// host: a guest's ask for parts waits for the other guests' this long at most
 
 typedef struct {
 	int slot = -1;			// the slot it plays, -1 none yet
 	int admitted = 0;		// it has had the machine
+	bool lists = false;		// host: its NPHF_LIST
 	uint32_t frame = 0;		// where it last said it stands
 	double lead = 0;		// this side's frame less its, as its datagrams come in (smoothed)
 	int leads = 0;			// datagrams that went into it
@@ -1078,11 +1080,13 @@ typedef struct {
 	int apart = 0;			// host: its sums apart from this side's, running
 	npwOut out;			// what it has not acknowledged
 	std::map<uint32_t, npcHash> card;	// host: the SD card's parts it holds, as the last STATE left them
+	unsigned cardGen = 0;		// host: that card (SDCard.gen, 0 none)
 	uint32_t cardSerial = 0;	// host: that STATE's card serial: a CARDWANT of an older one is late
 	bool cardWant = false;		// host: it asked for parts, answered once its stream is through
 	bool cardAnswer = false;	// host: the next STATE to it answers that
-	int cardWants = -1;		// host: its asks answered in a row (-1: none yet on this link, the first not counted)
-	uint32_t bareSerial = 0;	// host: its first STATE's, the card's list alone: answered even after a STATE since
+	int cardWants = -1;		// host: its asks answered in a row (-1: the next answers a list alone, not counted)
+	uint32_t bareSerial = 0;	// host: its last STATE's with the card's list alone, not asked about yet: answered even after a STATE since
+	int bareAt = 0;			// host: ...that STATE's frame end
 } nplPeer;
 
 static struct {
@@ -1096,6 +1100,7 @@ static struct {
 	std::vector<int> stateFor;	// host: the peers a STATE goes to at the next frame end
 	std::vector<int> stateLater;	// host: let in, their STATE after the card is read ahead (npl_later)
 	long long laterSince;		// ...since
+	long long askedSince;		// host: the first ask for parts not answered yet (ns, 0 none)
 	int stateAll;			// host: ...every peer, the machine changed (np_event)
 	std::atomic<int> stateWant;	// host: np_event from any thread, into stateAll at a frame end
 	int again;			// host: an AGAIN goes behind the next STATE to all
@@ -1147,6 +1152,7 @@ static struct {
 	std::vector<std::pair<int, std::vector<uint8_t>>> ctl;	// PLAY, PLAYING
 	std::vector<int> admit;		// host: peers let in, with their slots
 	std::vector<int> admitSlot;
+	std::vector<bool> admitLists;
 	std::vector<int> part;		// host: peers gone while others play: their slots end
 	std::vector<std::pair<int, int>> roles;	// host: peers given another slot (-1 none)
 	int roleJump;			// host: a slot ended by a role: the STATE goes past its last record
@@ -1326,6 +1332,7 @@ static void npl_take_inbox() {
 	std::vector<std::pair<int, npwInput>> in;
 	std::vector<std::pair<int, std::vector<uint8_t>>> ctl;
 	std::vector<int> admit, admitSlot, part;
+	std::vector<bool> admitLists;
 	std::vector<std::pair<int, int>> roles;
 	{
 		std::lock_guard<std::mutex> lk(npL.mx);
@@ -1333,6 +1340,7 @@ static void npl_take_inbox() {
 		ctl.swap(npL.ctl);
 		admit.swap(npL.admit);
 		admitSlot.swap(npL.admitSlot);
+		admitLists.swap(npL.admitLists);
 		part.swap(npL.part);
 		roles.swap(npL.roles);
 	}
@@ -1340,6 +1348,7 @@ static void npl_take_inbox() {
 	for (size_t i = 0; i < admit.size(); i++) {
 		nplPeer& p = npL.peers[admit[i]];
 		p.slot = admitSlot[i];
+		p.lists = admitLists[i];
 		p.admitted = 0;
 		p.out.clear();
 		p.cardWants = -1;
@@ -1380,8 +1389,11 @@ static void npl_take_inbox() {
 			p.sumFrame = sf;
 			p.sum = m.second.sum;
 		}
-		for (auto& a : m.second.acks)
+		for (auto& a : m.second.acks) {
 			p.out.ack(a.first, a.second);
+			// it has this side's record of the list's frame end, which only a STATE brings: nothing to ask
+			if (npL.host && p.bareSerial && (a.first == npLocal) && ((long long)a.second >= p.bareAt)) p.bareSerial = 0;
+		}
 		// a guest speaks for its own slot only; the host for every slot but the guest's own.
 		// A record far past this side's frame end is none a peer makes now: a guest's go no
 		// further than its guesses and both delays, the host's are taken when nearer
@@ -1438,7 +1450,7 @@ static void npl_take_inbox() {
 			const uint32_t serial = g.u32();
 			uint32_t n = g.var();
 			if (g.bad || (n > NPC_PARTS_MAX)) continue;
-			// late, or one in flight; the ask of a first STATE (which sent nothing) is answered whatever came since
+			// late, or one in flight; the ask of a list alone is answered whatever came since
 			if (((serial != p.cardSerial) && (serial != p.bareSerial)) || p.cardWant) continue;
 			p.bareSerial = 0;
 			if (++p.cardWants > NPC_WANT_MAX) {
@@ -1478,10 +1490,17 @@ static void npl_take_inbox() {
 		if (it->second.admitted) npL.stateAll = 1;
 		xlog(XLG_INPUT, XLL_INFO, "netplay: peer %i from slot %i to %i", r.first, old, r.second);
 	}
-	// an ask for parts is answered once what went to that peer before is through: one card at a time
-	bool asked = false;
-	for (auto& it : npL.peers) asked |= it.second.cardWant;
-	if (npL.host && asked) {
+	// an ask for parts is answered once what went to that peer before is through: one card at a time.
+	// An answer is a STATE to everyone, so the asks of the others with a list are waited for a little
+	bool asked = false, toAsk = false;
+	for (auto& it : npL.peers) {
+		const nplPeer& p = it.second;
+		asked |= p.cardWant;
+		toAsk |= p.admitted && !p.gone && p.bareSerial;
+	}
+	if (!asked) npL.askedSince = 0;
+	else if (!npL.askedSince) npL.askedSince = npe_now();
+	if (npL.host && asked && (!toAsk || (npe_now() - npL.askedSince >= NPL_ASKS_NS))) {
 		const npStatus st = np_status();
 		for (auto& it : npL.peers) {
 			nplPeer& p = it.second;
@@ -1824,20 +1843,24 @@ static void npl_card_take(Computer* comp, nplCard* c) {
 	if (ns > 50000000LL) xlog(XLG_INPUT, XLL_INFO, "netplay: the SD card read for a STATE in %lld ms", ns / 1000000);
 }
 
-// the parts a peer lacks, before its STATE, a head first; deflated once per frame end. *bytes: sent
-static bool npl_card_send(Computer* comp, int peer, nplPeer& p, nplCard& card, uint32_t serial, uint64_t* bytes) {
+// the parts a peer lacks, before its STATE, a head first; deflated once per frame end. *bytes: sent;
+// *bare: none, it is to ask
+static bool npl_card_send(Computer* comp, int peer, nplPeer& p, nplCard& card, uint32_t serial, uint64_t* bytes, bool* bare) {
 	*bytes = 0;
+	*bare = false;
 	if (card.kind != NPC_CARD) return true;
-	// one let in has its first STATE with the card's list alone: it asks for what its own
-	// cache and card lack (none of the guest's own leaves it)
-	if (!p.admitted) {
-		xlog(XLG_INPUT, XLL_INFO, "netplay: the SD card's list to peer %i, %i parts, none sent before it asks", peer, (int)card.m.parts.size());
-		return true;
-	}
 	std::vector<uint32_t> send;
 	for (const auto& pp : card.m.parts) {
 		auto it = p.card.find(pp.first);
 		if ((it == p.card.end()) || (it->second != pp.second)) send.push_back(pp.first);
+	}
+	// one let in has its first STATE with the card's list alone: it asks for what its own
+	// cache and card lack (none of the guest's own leaves it). So has one in the session when
+	// another card is in since its last: it stands till a STATE goes in either way
+	if (!p.admitted || (p.lists && (p.cardGen != comp->sdc->gen) && (send.size() >= NPC_LIST_MIN))) {
+		xlog(XLG_INPUT, XLL_INFO, "netplay: the SD card's list to peer %i, %i parts, none sent before it asks", peer, (int)card.m.parts.size());
+		*bare = true;
+		return true;
 	}
 	if (send.empty()) return true;
 	const long long t0 = npe_now();
@@ -1901,10 +1924,10 @@ static void npl_after_keep(Computer* comp, int cur) {
 		bool fresh = std::find(npL.stateFor.begin(), npL.stateFor.end(), it.first) != npL.stateFor.end();
 		if (!fresh && !(npL.stateAll && p.admitted)) continue;
 		// the card's parts it lacks first, on the same stream: they are in when the STATE is
-		const bool bare = !p.admitted && (card.kind == NPC_CARD);		// npl_card_send: its first
 		const uint32_t serial = npl_card_serial();
 		uint64_t bytes = 0;
-		if (!npl_card_send(comp, it.first, p, card, serial, &bytes)) {
+		bool bare = false;
+		if (!npl_card_send(comp, it.first, p, card, serial, &bytes, &bare)) {
 			xlog(XLG_INPUT, XLL_WARN, "netplay: the SD card does not go to peer %i: let go", it.first);
 			p.gone = 1;
 			np_drop(it.first, "Could not send them the SD card");
@@ -1936,10 +1959,15 @@ static void npl_after_keep(Computer* comp, int cur) {
 		// what it holds of the card from now on, as its machine takes the same writes
 		p.card.clear();
 		for (const auto& pp : card.m.parts) p.card[pp.first] = pp.second;
+		p.cardGen = (card.kind == NPC_CARD) ? comp->sdc->gen : 0;
 		p.cardSerial = serial;
 		p.cardWant = false;		// this STATE brings what it lacked
-		if (bare) p.bareSerial = serial;
 		if (!p.cardAnswer && (p.cardWants > 0)) p.cardWants = 0;		// a STATE for another reason ends a row of asks
+		if (bare) {
+			p.bareSerial = serial;
+			p.bareAt = cur;
+			p.cardWants = -1;
+		}
 		p.cardAnswer = false;
 		if (bytes) {
 			std::lock_guard<std::mutex> lk(npL.mx);
@@ -2520,6 +2548,7 @@ static void npl_reset() {
 	npL.ctl.clear();
 	npL.admit.clear();
 	npL.admitSlot.clear();
+	npL.admitLists.clear();
 	npL.part.clear();
 	npL.roles.clear();
 	npL.roleJump = 0;
@@ -2608,10 +2637,11 @@ void np_sync_boot() {
 	np_change(NPV_MEDIA, tdb_session_own);
 }
 
-void np_sync_admit(int peer, int slot) {
+void np_sync_admit(int peer, int slot, bool lists) {
 	std::lock_guard<std::mutex> lk(npL.mx);
 	npL.admit.push_back(peer);
 	npL.admitSlot.push_back(slot);
+	npL.admitLists.push_back(lists);
 }
 
 void np_sync_role(int peer, int slot) {
