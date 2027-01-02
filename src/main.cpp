@@ -72,7 +72,8 @@ Q_IMPORT_PLUGIN(xIconPlugin)
 enum {
 	XEXIT_OK = 0,		// every frame asked for was run
 	XEXIT_ARGS = 1,		// the command line was not understood, nothing was run
-	XEXIT_BRK = 2		// a breakpoint stopped it
+	XEXIT_BRK = 2,		// a breakpoint stopped it
+	XEXIT_FILE = 3		// a file did not open, nothing was run
 };
 
 void help() {
@@ -149,8 +150,9 @@ void help() {
 	printf("\nRunning with no window, in fast mode and with no sound. What it prints goes to\n");
 	printf("stdout, which on Windows needs -c or a redirect:\n");
 	printf("--bench N\t\trun N frames and exit: %i ran them all, %i command line not\n", XEXIT_OK, XEXIT_ARGS);
-	printf("\t\t\tunderstood (nothing is run), %i stopped by a breakpoint. The spans\n", XEXIT_BRK);
-	printf("\t\t\tthe breakpoints measured are summed up at the end, a SPAN line each\n");
+	printf("\t\t\tunderstood (nothing is run), %i stopped by a breakpoint, %i a file did\n", XEXIT_BRK, XEXIT_FILE);
+	printf("\t\t\tnot open (nothing is run). The spans the breakpoints measured are\n");
+	printf("\t\t\tsummed up at the end, a SPAN line each\n");
 	printf("--bench-skip N\t\trun N frames first, left out of the timing and the hashes\n");
 	printf("--bench-steps N\t\tthen N instructions more, to stop mid-frame\n");
 	printf("--bench-full\t\tmix the sound, as real play does\n");
@@ -457,6 +459,7 @@ static void open_pending(xApp& app, MainWin& mwin) {
 // a .pok and the --poke options named on the command line, taken once every image is in,
 // for the game's image opened there
 static QString cliPok;
+static bool cliFailed = false;		// a file named there did not open
 static QStringList cliPokes;
 static QStringList cliLines;		// --exec
 static QString cliImage;
@@ -466,30 +469,32 @@ static bool cliHeadless = false;
 // A file on the command line: the machine it wants first, unless the command
 // line names the machine itself.
 // An archive: its first image, as it would be opened bare.
-static void open_cli_file(MainWin& mwin, const char* name, int drv, int run, bool pinned) {
+// false: it did not open
+static bool open_cli_file(MainWin& mwin, const char* name, int drv, int run, bool pinned) {
 	QString path = QString::fromLocal8Bit(name);
 	if (file_is_pok(path)) {
 		cliPok = path;
-		return;
+		return true;
 	}
 	if (arc_bare(path)) {
 		path = media_from_archive(conf.zx, path, FG_ALL, drv, false);
-		if (path.isEmpty()) return;
+		if (path.isEmpty()) return false;
 	}
-	if (!rzx_net_ask(path)) return;
+	if (!rzx_net_ask(path)) return false;
 	std::string mac;
 	if (!pinned && !media_machine(conf.zx, path, FG_ALL, drv, run, &mac))
-		return;
-	if (!media_next_ready(conf.zx, path, FG_ALL, mac)) return;
+		return false;
+	if (!media_next_ready(conf.zx, path, FG_ALL, mac)) return false;
 	if (!mac.empty())
 		mwin.setMachine(mac);
 	const bool screen = file_is_screen(conf.zx, path, FG_ALL);
 	if (screen && !cliHeadless) {		// shown over the machine, which starts as it is closed
-		if (mwin.viewOpen(path)) mwin.fileSay(media_place(path, FG_ALL, drv), path);
-		return;
+		if (!mwin.viewOpen(path)) return false;
+		mwin.fileSay(media_place(path, FG_ALL, drv), path);
+		return true;
 	}
-	if (load_file(conf.zx, path.toLocal8Bit().constData(), FG_ALL, drv) != ERR_OK) return;
-	if (screen) return;			// --bench: put in; not the game
+	if (load_file(conf.zx, path.toLocal8Bit().constData(), FG_ALL, drv) != ERR_OK) return false;
+	if (screen) return true;		// --bench: put in; not the game
 	if (drv < 1) {
 		mwin.padGame(path);
 		cheats_pick(path);
@@ -497,6 +502,7 @@ static void open_cli_file(MainWin& mwin, const char* name, int drv, int run, boo
 	}
 	media_opened(path, FG_ALL, drv, run, pinned);
 	mwin.fileSay(media_place(path, FG_ALL, drv), path);
+	return true;
 }
 
 // What the command line got wrong goes to the log at once and, once the
@@ -634,7 +640,9 @@ static void cli_poke(const QString& arg, xPokFile* pf, xPokeLabels* labs) {
 
 // the rule is cheats_add()'s
 static void cli_cheats(MainWin& mwin) {
-	bool own = !cliPok.isEmpty() && mwin.openCheats(cliPok);
+	// --bench: no window of it, and none to say why it is not read
+	bool own = !cliPok.isEmpty() && (cliHeadless ? (cheats_open(cliPok, false) == POK_OK) : mwin.openCheats(cliPok));
+	if (!cliPok.isEmpty() && !own) cliFailed = true;
 	xPokFile pf = {0, 0, NULL};
 	xPokeLabels labs;
 	foreach(QString arg, cliPokes)
@@ -1464,13 +1472,13 @@ int main(int ac,char** av) {
 			} else if (parg[0] == '-') {
 				cli_bad_arg(parg);
 			} else if (strlen(parg) > 0) {
-				open_cli_file(mwin, parg, drv, astart, pinned);
+				if (!open_cli_file(mwin, parg, drv, astart, pinned)) cliFailed = true;
 				given = true;
 			}
 		} else if (parg[0] == '-') {		// an option with its value missing, or a typo
 			cli_bad_arg(parg);
 		} else if (strlen(parg) > 0) {
-			open_cli_file(mwin, parg, drv, astart, pinned);
+			if (!open_cli_file(mwin, parg, drv, astart, pinned)) cliFailed = true;
 			given = true;
 		}
 	}
@@ -1583,9 +1591,15 @@ int main(int ac,char** av) {
 	}
 #endif
 	if (benchRuns) {
-		int ret = XEXIT_ARGS;
-		// a script cannot see the warnings: run nothing on a command line not understood
-		if (cliWarns.isEmpty()) {
+		int ret;
+		// a script cannot see the warnings: run nothing on a command line not understood,
+		// nor with a file that is not in
+		if (!cliWarns.isEmpty()) {
+			ret = XEXIT_ARGS;
+		} else if (cliFailed) {
+			ret = XEXIT_FILE;
+			printf("bench: a file did not open, nothing was run\n");
+		} else {
 			if (bnWav) snd_wav_open(bnWav);		// what the run sounds like (with --bench-full)
 			if (bnSpeed != 1.0) {
 				conf.emu.tmode = (bnSpeed > 1.0) ? XTM_FFWD : XTM_SLOW;

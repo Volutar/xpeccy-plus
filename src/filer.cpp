@@ -952,11 +952,13 @@ bool szx_card_put(Computer* comp, const szxCard* c, bool load, const QString& sn
 	return card_changed(comp, c);
 }
 
-static int load_next(Computer* comp, const char* name, int snx) {
-	if (comp->hw->id != HW_ZXNEXT) return ERR_NEX_HW;
+// mac: only asked, before the switch to that machine (empty: the one here): what it would be
+// refused for, nothing put in
+static int load_next(Computer* comp, const char* name, int snx, const std::string* mac = NULL) {
+	if (!mac && (comp->hw->id != HW_ZXNEXT)) return ERR_NEX_HW;
 	QFileInfo inf(QString::fromLocal8Bit(name));
 	QString err;
-	QString sys = sn_system_dir(&err);
+	QString sys = sn_system_dir(&err, mac ? *mac : std::string());
 	QString here = nex_system_above(inf.absolutePath(), sys);
 	if (sys.isEmpty() && here.isEmpty()) {
 		xlog(XLG_FILE, XLL_WARN, "next: %s", err.toUtf8().constData());
@@ -969,10 +971,12 @@ static int load_next(Computer* comp, const char* name, int snx) {
 	// is not found ("No such file or dir").
 	QByteArray cd, typed;
 	int res = ERR_OK;		// ...what the card made said: ERR_OK when it was not asked (not read)
+	bool asked = false;
 	auto names = [&](const QString& rel, bool rooted) {
 		return [&, rel, rooted](vFat* vf) {
 			res = nex_names(vf, rel, rooted, inf, snx, &cd, &typed);
-			return res == ERR_OK;
+			asked = true;
+			return !mac && (res == ERR_OK);
 		};
 	};
 	auto refused = [&]() {
@@ -1000,6 +1004,7 @@ static int load_next(Computer* comp, const char* name, int snx) {
 		const bool dot = ('/' + rel + '/' + inf.fileName()).contains("/.");
 		if (!xm_next_launch(inf.fileName(), here, QString(), QString(), NULL, NULL, names(rel, true), !dot)) {
 			if (res != ERR_OK) return refused();
+			if (asked) return ERR_OK;
 			xlog(XLG_FILE, XLL_WARN, "next: %s cannot be read", here.toUtf8().constData());
 			return ERR_CANT_OPEN;
 		}
@@ -1026,6 +1031,7 @@ static int load_next(Computer* comp, const char* name, int snx) {
 	int n = 0;
 	if (!xm_next_launch(file, sys, inf.absolutePath(), dir, why.isEmpty() ? NULL : &file, &n, names(dir, false))) {
 		if (res != ERR_OK) return refused();
+		if (asked) return ERR_OK;
 		xlog(XLG_FILE, XLL_WARN, "next: %s cannot be read", sys.toUtf8().constData());
 		return ERR_CANT_OPEN;
 	}
@@ -1428,17 +1434,17 @@ static xFilerError err_tab[] = {
 	{ERR_OK, ""}
 };
 
-// a cancel was the user's own answer, so it is not reported
-void file_errors(int err) {
+static QString file_error_text(int err) {
 	int i = 0;
-	if ((err == ERR_OK) || (err == ERR_CANCEL)) return;
 	while ((err_tab[i].err != ERR_OK) && (err_tab[i].err != err))
 		i++;
-	if (err_tab[i].err != ERR_OK) {
-		shitHappens(err_tab[i].text);
-	} else {
-		shitHappens(QString("Error #%0").arg(err).toLocal8Bit().constData());
-	}
+	return (err_tab[i].err != ERR_OK) ? QString(err_tab[i].text) : QString("Error #%0").arg(err);
+}
+
+// a cancel was the user's own answer, so it is not reported
+void file_errors(int err) {
+	if ((err == ERR_OK) || (err == ERR_CANCEL)) return;
+	shitHappens(file_error_text(err).toLocal8Bit().constData());
 }
 
 static int disk_id[] = {FG_DISK_A, FG_DISK_B, FG_DISK_C, FG_DISK_D};
@@ -1665,6 +1671,55 @@ bool media_machine(Computer* comp, const QString& path, int id, int drv, int run
 	return true;
 }
 
+// mac: the machine the file goes to, empty for the one here
+static bool next_runs(Computer* comp, const std::string& mac) {
+	const xMachine* to = mac.empty() ? NULL : xm_find(mac);
+	const HardWare* hw = to ? findHardware(to->hw.c_str()) : comp->hw;
+	return hw && (hw->id == HW_ZXNEXT);
+}
+
+// a System/Next for it: the release here, or the one it is in itself
+static bool next_system_here(const QString& local, const std::string& mac, QString* err) {
+	const QString sys = sn_system_dir(err, mac);
+	return !sys.isEmpty() || !nex_system_above(QFileInfo(local).absolutePath(), sys).isEmpty();
+}
+
+bool media_next_unasked(Computer* comp, const QString& path, std::string* mac, QString* why) {
+	mac->clear();
+	QString err;
+	QString image = path;
+	if (arc_bare(path)) {
+		const QString name = media_candidates(comp, path, FG_ALL, 0, &err).value(0);
+		image = name.isEmpty() ? name : arc_join(path, name);
+	}
+	xFileTypeInfo* inf = image.isEmpty() ? NULL : file_type_of(comp, FG_ALL, image);
+	if (!inf || ((inf->id != FL_NEX) && (inf->id != FL_SNX))) return true;
+	const QString name = arc_name(image);
+	const QString local = arc_local(image, &err);
+	if (local.isEmpty() || !QFileInfo(local).isFile()) {
+		*why = err.isEmpty() ? QString("%0: no such file").arg(path) : err;
+		return false;
+	}
+	const xFileMacPick pick = fm_pick(inf->id, local.toLocal8Bit().constData());
+	if ((!pick.ask.empty() && !pick.runs) || !next_runs(comp, pick.target)) {
+		*why = QString("%0 does not run on this machine. Choose a machine for NEX and SNX files in Options > File types").arg(name);
+		return false;
+	}
+	if (!next_system_here(local, pick.target, &err)) {
+		*why = QString("%0 was not opened. %1").arg(name, err);
+		return false;
+	}
+	emu_lock();
+	const int res = load_next(comp, local.toLocal8Bit().constData(), inf->id == FL_SNX, &pick.target);
+	emu_unlock();
+	if (res != ERR_OK) {
+		*why = QString("%0 was not opened. %1").arg(name, file_error_text(res));
+		return false;
+	}
+	*mac = pick.target;
+	return true;
+}
+
 static bool nextAsking = false;
 
 bool media_next_asking() {
@@ -1674,15 +1729,11 @@ bool media_next_asking() {
 bool media_next_ready(Computer* comp, const QString& path, int id, const std::string& mac) {
 	xFileTypeInfo* inf = file_type_of(comp, id, path);
 	if (!inf || ((inf->id != FL_NEX) && (inf->id != FL_SNX) && (inf->id != FL_SNA) && (inf->id != FL_Z80))) return true;
-	const xMachine* to = mac.empty() ? NULL : xm_find(mac);
-	const HardWare* hw = to ? findHardware(to->hw.c_str()) : comp->hw;
-	if (!hw || (hw->id != HW_ZXNEXT) || as_headless) return true;	// load_file says what is wrong
+	if (!next_runs(comp, mac) || as_headless) return true;	// load_file says what is wrong
 	QString err;
 	const QString local = arc_local(path, &err);
 	if (local.isEmpty() || !QFileInfo(local).isFile()) return true;
-	const QString dir = QFileInfo(local).absolutePath();
-	const QString sys = sn_system_dir(&err, mac);
-	if (!sys.isEmpty() || !nex_system_above(dir, sys).isEmpty()) return true;
+	if (next_system_here(local, mac, &err)) return true;
 	xlog(XLG_FILE, XLL_INFO, "next: %s", err.toUtf8().constData());
 	const int held = pause_has(PR_FILE);
 	pause_add(PR_FILE);
@@ -2950,6 +3001,7 @@ int quick_load(Computer* comp, const QString& path) {
 	if (res) {
 		cheats_forget();
 		game_put(game);			// a question of the load may have been up: game_check had no image yet
+		game_save_side(path, comp);
 		media_follow_game();		// the user's own copy, before the game takes the drive's name
 		game_save_media(path, comp);
 		if (szx_net_strange(game_image(), QString())) game_forget();	// not in, and the title would look it up

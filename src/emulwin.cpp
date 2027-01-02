@@ -1333,22 +1333,50 @@ bool MainWin::padHolds(int cut) {
 	return false;
 }
 
+// a press of this binding in padDown not met yet (mapReplayHeld), -1: none
+int MainWin::padFind(xGamepad* gp, const xJoyMapEntry& ent) {
+	for (int k = 0; k < padDown.size(); k++)
+		if (!padDown[k].met && (padDown[k].gp == gp) && pad_same_binding(padDown[k].ent, ent)) return k;
+	return -1;
+}
+
 // Presses are dropped while nobody listens: put back what is held. Not
 // hotkeys, or the button that has just lifted a pause sets it again.
 void MainWin::mapReplayHeld(xGamepad* gp) {
 	if (!padLive()) return;
 	for (int i = 0; i < gp->mapSize(); i++) {
 		xJoyMapEntry ent = gp->mapItem(i);
-		if (ent.rps && !mapIsHotkey(ent))
-			mapPress(conf.zx, ent);
+		if (!ent.rps || mapIsHotkey(ent)) continue;
+		const int k = padFind(gp, ent);
+		if (k < 0) {
+			mapSend(gp, ent);
+			padDown.last().met = true;
+			continue;
+		}
+		padDown[k].met = true;
+		if (mapCounts(ent) && (padDown[k].gone == xKeysGone.load())) continue;	// down in the machine as it is
+		padDown[k].gone = xKeysGone.load();
+		mapPress(conf.zx, ent);
 	}
+	for (padPress& p : padDown) p.met = false;
+}
+
+// A press that is one more each time: a key, which the matrix counts, or the wheel
+bool MainWin::mapCounts(const xJoyMapEntry& ent) {
+	if (ent.dev == JMAP_MOUSE) return (ent.dir == XM_WHEELUP) || (ent.dir == XM_WHEELDN);
+	return (ent.dev == JMAP_ZX) || ((ent.dev == JMAP_KEY) && !mapIsHotkey(ent));
+}
+
+void MainWin::mapSend(xGamepad* gp, const xJoyMapEntry& ent) {
+	padDown.append({gp, ent, xKeysGone.load(), false});
+	mapPress(conf.zx, ent);
 }
 
 // What a change to a player's table, or a lost pad, took from under a held button
 void MainWin::mapChanges() {
 	for (xGamepad* gp : {conf.gpctrl->gpada, conf.gpctrl->gpadb}) {
 		foreach(const xJoyMapEntry& ent, gp->takeChanges())
-			mapOut(conf.zx, ent);
+			mapOut(gp, ent);
 	}
 }
 
@@ -1357,7 +1385,7 @@ void MainWin::mapDropKeys() {
 	for (xGamepad* gp : {conf.gpctrl->gpada, conf.gpctrl->gpadb}) {
 		if (!gp->isKeyboard()) continue;
 		foreach(const xJoyMapEntry& ent, gp->dropHeld())
-			mapOut(conf.zx, ent);
+			mapOut(gp, ent);
 	}
 }
 
@@ -1486,7 +1514,7 @@ bool MainWin::padKey(QKeyEvent* ev, bool down) {
 	for (xGamepad* gp : pads) {
 		if (!gp->bindsKey(id)) continue;
 		took = true;
-		if (!ev->isAutoRepeat()) mapJoystick(gp, conf.zx, JOY_KEY, id, down ? 1 : 0);
+		if (!ev->isAutoRepeat()) mapJoystick(gp, JOY_KEY, id, down ? 1 : 0);
 	}
 	if (down && !ev->isAutoRepeat()) {
 		if (took) padTaken.insert(id); else padTaken.remove(id);
@@ -1495,7 +1523,7 @@ bool MainWin::padKey(QKeyEvent* ev, bool down) {
 }
 
 // TODO: choose gamepad (gpad/gpadb)
-void MainWin::mapJoystick(xGamepad* gp, Computer* comp, int type, int num, int st) {
+void MainWin::mapJoystick(xGamepad* gp, int type, int num, int st) {
 	mapChanges();		// a release owed goes ahead of this press
 	QList<xJoyMapEntry> presslist = gp->scanMap(type, num, st);
 	// what each slot really delivers: the first half of "the pad does
@@ -1510,7 +1538,7 @@ void MainWin::mapJoystick(xGamepad* gp, Computer* comp, int type, int num, int s
 			xGamepad::getEntryName(ev, gp->layout()).toUtf8().data(), (int)presslist.size());
 	}
 	foreach(const xJoyMapEntry& xjm, presslist)
-		mapOut(comp, xjm);
+		mapOut(gp, xjm);
 	// a press that is not a hotkey resumes; the unpause replays it to the game
 	bool cut = false;
 	foreach(const xJoyMapEntry& xjm, presslist) cut |= mapIsHotkey(xjm);
@@ -1522,16 +1550,19 @@ void MainWin::mapJoystick(xGamepad* gp, Computer* comp, int type, int num, int s
 	if (press) inputResume();
 }
 
-// What a binding does to the machine. A release always goes through, so the
-// map knows what is held; a press only while the machine has the user's input
-// (padLive()), and paused only a hotkey.
-void MainWin::mapOut(Computer* comp, const xJoyMapEntry& ent) {
+// What a binding does to the machine. A release goes through, but for a key whose press
+// did not; a press only while the machine has the user's input (padLive()), and paused
+// only a hotkey.
+void MainWin::mapOut(xGamepad* gp, const xJoyMapEntry& ent) {
 	if (!ent.rps) {
+		const int k = padFind(gp, ent);
+		if (k >= 0) padDown.removeAt(k);
+		else if (mapCounts(ent)) return;
 		// Keys are counted; any other target goes up with its last holder
 		if ((ent.dev != JMAP_KEY) && (ent.dev != JMAP_ZX) && conf.gpctrl->presses(ent.dev, ent.dir)) return;
-		mapRelease(comp, ent);
+		mapRelease(conf.zx, ent);
 	} else if (padLive() && (!conf.emu.pause || mapIsHotkey(ent))) {
-		mapPress(comp, ent);
+		mapSend(gp, ent);
 	}
 }
 
@@ -1543,7 +1574,7 @@ void MainWin::gpInputChanged(int type, int num, int state) {
 	// mouse bindings take their step from the size of it
 	if ((type == JOY_AXIS) || (type == JOY_CAXIS))
 		state *= 32767;
-	mapJoystick(gp, conf.zx, type, num, state);
+	mapJoystick(gp, type, num, state);
 }
 
 // calling on timer every 20ms
@@ -1791,7 +1822,7 @@ void MainWin::timerEvent(QTimerEvent* ev) {
 		double mvy = 0;
 		for (xGamepad* gp : pads) {
 			foreach(const xJoyMapEntry& xjm, gp->repTick(ms))
-				mapOut(comp, xjm);
+				mapOut(gp, xjm);
 			double vx, vy;
 			gp->mouseSpeed(ms, &vx, &vy);
 			mvx += vx;

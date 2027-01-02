@@ -235,12 +235,30 @@ static bool saves_wants_own(const QString& in, const QJsonArray& paths) {
 	return false;
 }
 
+// the tape or the disk in the machine, as the game's image
+static QString game_slot_image(Computer* comp, int slot) {
+	const char* raw = media_path(comp, slot);
+	return QDir::fromNativeSeparators(QString::fromLocal8Bit(raw ? raw : ""));
+}
+
+void game_save_side(const QString& save, Computer* comp) {
+	if (game.image.isEmpty()) return;
+	const QString in[2] = {game_slot_image(comp, 4), game_slot_image(comp, 0)};
+	if ((in[0] == game.image) || (in[1] == game.image)) return;
+	const QJsonArray paths = saves_game_json(save).value("images").toArray();
+	for (const QString& side : in) {
+		if (side.isEmpty() || media_elsewhere(side) || !paths.contains(QJsonValue(side))) continue;
+		game.image = side;
+		game.src = GSRC_LOOK;
+		return;
+	}
+}
+
 void game_save_media(const QString& save, Computer* comp) {
 	if (game.image.isEmpty()) return;
 	const QJsonArray paths = saves_game_json(save).value("images").toArray();
 	for (int slot : {4, 0}) {
-		const char* raw = media_path(comp, slot);
-		const QString in = QDir::fromNativeSeparators(QString::fromLocal8Bit(raw ? raw : ""));
+		const QString in = game_slot_image(comp, slot);
 		if (saves_wants_own(in, paths)) {
 			game_set(in);
 			return;

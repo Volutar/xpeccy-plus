@@ -174,6 +174,9 @@ bool media_machine_known(Computer*, const QString& path, int id, int drv, int ru
 // says so. false: do not open it (the user said no, or was told why)
 bool media_next_ready(Computer*, const QString& path, int id, const std::string& mac);
 bool media_next_asking();	// ...a window of it is up
+// Both for a NEX or SNX file opened with no one to ask (the control port); any other file is left
+// to load_file(). false: it cannot be opened so, *why in words, nothing changed
+bool media_next_unasked(Computer*, const QString& path, std::string* mac, QString* why);
 // a tape, or a disk going into drive A: there is a choice between running it and mounting it
 bool media_runnable(Computer*, const QString& path, int id, int drv);
 bool media_to_drive(Computer*, const QString& path, int id);	// a disk image, or a file put on one

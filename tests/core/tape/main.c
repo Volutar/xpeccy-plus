@@ -24,6 +24,7 @@
 //			starts a stopped tape and keeps a playing one
 //	tape_end	auto stop with nothing but a pause left, and with more: where the tape stands,
 //			and what the next loader's reads and a block added do there
+//	wav_bounds	a wav of too many pulses read in part, a tape too long for a wav refused
 //	bounds		mkbounds.py's images: each crafted one as read, the random ones folded
 //			into a line; any that took over 2 s named
 //
@@ -260,6 +261,42 @@ static void wav_round_trip(Computer* comp, const char* dir) {
 	else
 		printf("tap -> wav -> tap: DIFFERS at byte %ld (%ld vs %ld bytes)\n", i, na, nb);
 	compDestroy(c2);
+}
+
+// A recording of more pulses than the tape may take: read up to there, and marked. A tape of
+// more samples than a wav file holds: nothing written, the file that was there left as it is
+static void wav_bounds(const char* dir) {
+	char wav[4096];
+	printf("== wav_bounds\n");
+	snprintf(wav, sizeof(wav), "%s/test.wav", dir);
+	FILE* f = fopen(wav, "rb");
+	const long long size = f ? fgetSize(f) : 0;
+	if (f) fclose(f);
+	for (int cut = 0; cut < 2; cut++) {
+		Tape* tap = tape_create(NULL, NULL);
+		if (cut) tape_set_caps(5000 - tape_sigs_max(size) + TAPE_SIGS_BASE, TAPE_BLOCK_SIGS);
+		const int err = wav_read(tap, wav);
+		tape_set_caps(TAPE_SIGS_BASE, TAPE_BLOCK_SIGS);
+		long long sigs = 0;
+		for (int i = 0; i < tap->blkCount; i++) sigs += tap->blkData[i].sigCount;
+		printf("%s: error %d, %d blocks, %lld signals, full %d\n", cut ? "5000 pulses at most" : "whole", err, tap->blkCount, sigs, tap->full);
+		tape_destroy(tap);
+	}
+	Computer* comp = compCreate();
+	TapeBlock blk;
+	memset(&blk, 0, sizeof(blk));
+	blkClear(&blk);
+	for (int i = 0; i < 400; i++) blkAddPulse(&blk, TAPE_SIG_MAX, TAP_PAUSE_VOL(0));		// 34 hours
+	tap_take_block(comp->tape, &blk);
+	blkClear(&blk);
+	wavExport o = wav_export_default();
+	o.rate = 192000;
+	const int err = saveWAVopt(comp, wav, &o);
+	f = fopen(wav, "rb");
+	const long long now = f ? fgetSize(f) : 0;
+	if (f) fclose(f);
+	printf("34 hours at 192000: %s, the old file %s\n", (err == ERR_CANT_WRITE) ? "refused" : "NOT refused", (now == size) ? "as it was" : "CHANGED");
+	compDestroy(comp);
 }
 
 static void print_tmp(const char* what, Tape* tap) {
@@ -882,6 +919,7 @@ int main(int argc, char** argv) {
 	printf("== tap_wav\n");
 	Computer* tapComp = load(dir, imgs[0].file);
 	if (tapComp) wav_round_trip(tapComp, dir);
+	wav_bounds(dir);
 	rec_unstore();
 	tap_long(dir);
 	deck_pack(dir);

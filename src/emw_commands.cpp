@@ -390,6 +390,13 @@ void xCommands::open(const xCmdCall& c) {
 		c.win->openMedia(path, FG_ALL, 0, conf.autorun);
 		if (c.from != CMD_CONSOLE) c.win->mountWait();
 	} else if (!c.guest()) {
+		std::string mac;
+		QString why;
+		if (!media_next_unasked(c.comp, path, &mac, &why)) {
+			c.fail(why);
+			return;
+		}
+		if (!mac.empty()) c.win->setMachine(mac);
 		machine_write(false, [&]() {
 			szx_set_trusted(true);		// a program's file: no box to wait on
 			load_file(c.comp, path.toLocal8Bit().data(), FG_ALL, 0);

@@ -1094,7 +1094,7 @@ QString xGamepad::schemeName(int s) {
 }
 
 // The same binding: the same way on the same input, pressing the same thing.
-static bool padSameBinding(const xJoyMapEntry& a, const xJoyMapEntry& b) {
+bool pad_same_binding(const xJoyMapEntry& a, const xJoyMapEntry& b) {
 	// a joystick's key and a finger's are other presses: the release has to say which (ghosting)
 	return padSameInput(a, b) && padSameTarget(a, b) && (a.stick == b.stick);
 }
@@ -1159,7 +1159,7 @@ void xGamepad::rebuild() {
 	foreach(const xJoyMapEntry& o, old) {
 		if (!o.held) continue;
 		int k = 0;
-		while ((k < map.size()) && !padSameBinding(o, map[k])) k++;
+		while ((k < map.size()) && !pad_same_binding(o, map[k])) k++;
 		if (k >= map.size()) {
 			if (o.rps) {
 				changes.append(o);

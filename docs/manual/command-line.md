@@ -251,6 +251,7 @@ The exit code tells a script how the run ended:
 | `0` | the run went through every frame asked for |
 | `1` | something on the command line was not understood; nothing was run |
 | `2` | a breakpoint stopped the run |
+| `3` | a file did not open; nothing was run |
 
 ```{index} --bench-skip, --bench-steps, --bench-full, --bench-keys, --bench-hash, --bench-shot, --bench-save, --bench-state, --bench-nodraw, --bench-heat, --bench-prof, --bench-frames
 ```

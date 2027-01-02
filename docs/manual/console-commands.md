@@ -49,6 +49,11 @@ The files one command runs can have 10,000 lines and 4 MB in all.
 
 The control port changes no settings while the Options window is open.
 
+Through the control port, `open` with a `.nex` or `.snx` file switches to the ZX Spectrum Next if
+the running machine cannot open it. If the running machine cannot open it, and **Opened on** in
+[Options > File types](options-file-types.md) is **Ask** or **Keep current**, or if there is no
+System/Next here, `open` answers with an error and nothing changes.
+
 ## Commands
 
 <!-- the tables below are written by tools/manual.py names -->
