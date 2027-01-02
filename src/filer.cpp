@@ -1665,6 +1665,38 @@ bool media_machine(Computer* comp, const QString& path, int id, int drv, int run
 	return true;
 }
 
+bool media_next_unasked(Computer* comp, const QString& path, std::string* mac, QString* why) {
+	mac->clear();
+	QString err;
+	const QString image = arc_bare(path) ? media_candidates(comp, path, FG_ALL, 0, &err).value(0) : path;
+	xFileTypeInfo* inf = image.isEmpty() ? NULL : file_type_of(comp, FG_ALL, image);
+	if (!inf || ((inf->id != FL_NEX) && (inf->id != FL_SNX))) return true;
+	const QString name = arc_name(image);
+	const QString local = arc_local(image, &err);
+	if (local.isEmpty() || !QFileInfo(local).isFile()) {
+		*why = err.isEmpty() ? QString("%0: no such file").arg(path) : err;
+		return false;
+	}
+	const xFileMacPick pick = fm_pick(inf->id, local.toLocal8Bit().constData());
+	if (!pick.ask.empty() && !pick.runs) {
+		*why = QString("%0 does not run on this machine, and the machine for it is set to Ask in Options").arg(name);
+		return false;
+	}
+	const xMachine* to = pick.target.empty() ? NULL : xm_find(pick.target);
+	const HardWare* hw = to ? findHardware(to->hw.c_str()) : comp->hw;
+	if (!hw || (hw->id != HW_ZXNEXT)) {
+		*why = QString("%0 needs the ZX Spectrum Next").arg(name);
+		return false;
+	}
+	const QString sys = sn_system_dir(&err, pick.target);
+	if (sys.isEmpty() && nex_system_above(QFileInfo(local).absolutePath(), sys).isEmpty()) {
+		*why = QString("%0 was not opened. %1").arg(name, err);
+		return false;
+	}
+	*mac = pick.target;
+	return true;
+}
+
 static bool nextAsking = false;
 
 bool media_next_asking() {
