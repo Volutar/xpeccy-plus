@@ -203,21 +203,23 @@ becomes read-only for the rest of the session, a folder read again or put in dur
 the machine writes stays in memory, and the card goes as any card. If the host refuses, or the
 folder's files are more than a card sends, the guest is turned away (`REFUSE` 7).
 
-The host hashes each part, keeps the hashes until the machine writes to the part,
-and sends a guest only the parts whose hash differs from what it last sent it. While it hosts it
-reads the card ahead, a part at a time between frames, and keeps each part's hash and deflated
-bytes until the machine writes to it; a guest let in waits for that (15 s at most), so its
-STATE holds the game for no more than the parts written since. A guest's first STATE of a link
-names the parts and sends none: the guest takes what it has, its own System/Next's parts too
-(below), and asks (`CARDWANT`) for the rest, an ask not counted below. The guest holds
-the card in memory: its writes go there and are thrown away with the session, and writes past
-what it holds at most (`CARD`) make it leave saying why. It makes the
-card from the parts that came, the parts of the card it holds now that hash alike, those of
-this card kept from a STATE it could not take, those in its cache and those of its own
-System/Next; one that lacks parts asks for them (`CARDWANT`)
-and waits for the next STATE, three times running at most, then leaves saying the card did not
-come whole. Its own card is set aside, back with its next machine; its Write Protect is the
-host's for the session.
+The host hashes each part, keeps the hashes until the machine writes to the part, and sends a
+guest only the parts whose hash differs from what it last sent it. While it hosts it reads the
+card ahead, a part at a time between frames, and keeps each part's hash and deflated bytes until
+the machine writes to it; a guest let in waits for that (15 s at most), so its STATE holds the
+game for no more than the parts written since. A guest's first STATE of a link names the parts
+and sends none: the guest takes what it has, its own System/Next's parts too (below), and asks
+(`CARDWANT`) for the rest, an ask not counted below. So does a STATE in the middle of a session
+that brings another card, to a guest that lacks 8 parts of it or more, if its `HELLO` said it
+knows this (flag 4, since 2027.2); one that does not is sent them at once. The guest holds the
+card in memory: its writes go there and are thrown away with the session, and writes past what it
+holds at most (`CARD`) make it leave saying why. It makes the card from the parts that came, the
+parts of the card it holds now that hash alike, those of this card kept from a STATE it could not
+take, those in its cache and those of its own System/Next; one that lacks parts asks for them
+(`CARDWANT`) and waits for the next STATE, three times running at most (a STATE that answers no
+ask is counted apart, 32 in a row at most), then leaves saying the card did not come whole. Its
+own card is set aside, back with its next machine; its Write Protect is the host's for the
+session.
 
 The guest's cache is a folder `netplay-cards` in its configuration folder: a file a part,
 `<hash>.z` (32 hex digits), the part's bytes deflated as they came, written once the part
@@ -226,21 +228,20 @@ by the hash a STATE names, inflated to the part's length at most and hashed agai
 not what its name says is deleted. Nothing of it is sent: the host learns only which of its
 parts the guest lacks.
 
-A program's own card is made of System/Next and the program's folder, and since 2027.2 in a way
-that gives System/Next the same sectors on every computer and with any program, so a guest with the
-same release has most of the card already. On such a card System/Next's folders and files take
-their clusters first, the program's after them; System/Next's are dated 2000-01-01 00:00, the
-program's as they are; and a file or folder of System/Next with a dot first in its name is left
-out. After a link's first STATE, a guest whose cache lacks parts makes the same volume of its own
+A program's own card is made of System/Next and the program's folder, and since 2027.2 in a way that
+gives System/Next the same sectors on every computer and with any program, so a guest with the same
+release has most of the card already. On such a card System/Next's folders and files take their
+clusters first, the program's after them; System/Next's are dated 2000-01-01 00:00, the program's as
+they are; and a file or folder of System/Next with a dot first in its name is left out. A guest
+whose cache lacks 8 parts or more makes, once till a STATE goes in, the same volume of its own
 System/Next with no program on it, as big as the STATE says the card is, and reads the parts it
 lacks there. It looks in the folder of `--next-system` and in the releases unpacked in its
 `next-system`, unpacks and downloads nothing, and uses no name or place the host sent: a part is
-taken by its hash alone, so a changed file or another release only means that more is asked for.
-Eight parts running that are not the host's end the look. It
-asks for the rest when it is through, after 10 s at most; a STATE that comes meanwhile is the one
-it asks about. What it asks for tells the host whether it has that release. With a build before
-2027.2 on either side, or a card from a snapshot saved by one, which keeps the older layout, the
-card goes as before.
+taken by its hash alone, so a changed file or another release only means that more is asked for. The
+look ends after eight parts in a row that do not match the host's. It asks for the rest when it is
+through, after 10 s at most; a STATE that comes meanwhile is the one it asks about. What it asks for
+tells the host whether it has that release. With a build before 2027.2 on either side, or a card
+from a snapshot saved by one, which keeps the older layout, the card goes as before.
 
 - `INPUT` (1), a datagram every frame end: `[frame 4][sum frame 4][sum 8][lead 2][afford][acks n]{[slot][known
   to 4]}[runs n]{[slot][first 4][count]{[length varint][record]}}` - where the sender stands, a
@@ -266,7 +267,8 @@ card goes as before.
   `serial` (the ESP and its line); and of `config/boot.$B`, which a session starts when the host has
   no other boot file - the files the tree has, untracked ones too, as the build
   compiles them (`cmake/genversion.cmake`). Flags: 1 it joins to observe, 2 to navigate (neither
-  takes a slot), none to play. Another protocol is refused; another core plays, both sides told (the
+  takes a slot), neither to play; 4 it takes a card's list alone in the middle of a session too.
+  Another protocol is refused; another core plays, both sides told (the
   host by the tag, a guest by the host's row of `ROSTER`): a drift it makes is put right as any
   other, by a STATE. A build before the tag sent its commit first and let in only its own; it is
   refused with the host's version in words. The host keeps a version and a commit to 40 bytes;
@@ -390,9 +392,10 @@ card goes as before.
   or a broken one, drops what came. The head's bytes show the guest how far it has come.
 - `CARDWANT` (15), guest: `[serial 4][n varint]{[part varint]}` - the parts the STATE of that
   serial lacked: the host forgets that it sent them and sends the guest another STATE once what
-  it sent before is through; a request of an older STATE than the last it sent that guest, or
-  one while another is being answered, is let be, and a guest that asks more than three times
-  running is let go.
+  it sent before is through, and once the other guests with a list alone have asked too (2 s at
+  most); a request of an older STATE than the last it sent that guest, unless it is the last that
+  brought a list alone, or one while another is being answered, is let be, and a guest that
+  asks more than three times running is let go.
 - `AGAIN` (16), host: a new game starts (a reset, another image or machine), sent behind the
   `STATE` that brings it. Each guest's ULA snow message starts again and its Turn Off for Now
   ends. An older guest ignores the message.
