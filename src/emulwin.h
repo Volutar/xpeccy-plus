@@ -567,7 +567,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		int upSwaps;		// bufSwaps at the last upload the timer made, -1: upload
 		unsigned refit:1;	// geometry changed: re-read the frame before painting it
 		unsigned paintOwed:1;	// presentFrame asked, or a new size left an empty framebuffer
-		long long paintCount = 0;	// the picture's paints since start (presentFrame), for the control port
+		long long paintCount = 0;	// the paints since start (paintNow), the light's too, for the control port
 		long long paintAt = 0;		// when the last one was, paceClockNs
 		long long paintGapMax = 0;	// the longest time between two since the control port last asked
 		int quickSeq = -1;		// faster than x1: the picture last shown (frame_shown_seq)
@@ -1354,6 +1354,13 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		double glassRadius(const QRect& pic);
 		QPointF glassBend(int ph);
 		int mirrorDepth(const QRect& pic);
+		// the light running behind the cabinet, painted between two frames in slow motion too
+		bool backLightOn() const;
+		bool backLightDue() const;
+		void backStep();
+		void backPlan();
+		void backPresent();
+		void backPaint();
 		// the cabinet around the picture (conf.vid.bezel, xgui/bezelskin)
 		xBezelSkin bezelSkin;
 		xBezelGeom bezelGeom;		// where it stands this paint
@@ -1370,12 +1377,6 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		QElapsedTimer backTick;		// (at most 0.1 s: hidden, no paint, so it stands)
 		long long backFrom = 0;		// when the machine's last frame was painted, paceClockNs
 		bool backOwed = false;		// backPresent asked for the paint
-		bool backRuns() const;
-		bool backWanted() const;
-		void backStep();
-		void backPlan();
-		void backPresent();
-		void paintBack();
 		double backHold = -1;		// >= 0: held at that second (control port, for shots)
 		QString backWant;		// the window and the skin it was looked for for...
 		QElapsedTimer backLook;		// ...and when: the user's file looked for again a second on

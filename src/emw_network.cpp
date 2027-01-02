@@ -719,6 +719,7 @@ void MainWin::portLine(QPointer<QTcpSocket> sock, const QByteArray& arr) {
 		if (prm.size() < 2) {
 			sock->write("shader-param NAME [VALUE]\r\n");
 		} else {
+			if (prm.size() > 2) backTmr.stop();	// as loadShader()
 			bool found = (prm.size() < 3) || chain.setParam(prm[1], prm[2].toFloat());
 			QString out = "no such parameter\r\n";
 			for (const xShdParam& sp : chain.params()) {
