@@ -17,6 +17,7 @@
 #include <QRegularExpression>
 #include <QToolTip>
 #include <QHelpEvent>
+#include <QTimer>
 
 extern int blockStart;
 extern int blockEnd;
@@ -1202,8 +1203,8 @@ xDasmSyntax::xDasmSyntax(QObject* p):QStyledItemDelegate(p) {
 // point that does not stop. Hollow: off; a dot inside: it has a condition
 static void brk_mark_paint(QPainter* pnt, const QRect& cell, int mark) {
 	QColor clr = conf.pal["dbg.brk.txt"];
-	qreal d = qMin(cell.height() - 6, BRK_MARK_WIDTH - 7);
-	QRectF rc(cell.left() + 3, cell.top() + 3, d, d);
+	int d = qMin(cell.height() - 6, BRK_MARK_WIDTH - 7);
+	QRectF rc(cell.left() + 3, cell.top() + (cell.height() - d) / 2, d, d);
 	QPointF mid = rc.center();
 	pnt->save();
 	pnt->setRenderHint(QPainter::Antialiasing);
@@ -1833,12 +1834,13 @@ int xDisasmTable::markRow(const QPoint& pos) {
 
 // one byte, and nothing in it a click could lose
 static bool brk_is_plain(const xBrkPoint* brk) {
-	return (brk->adr == brk->eadr) && brk->cond.empty() && !brk->log
+	return (brk->adr == brk->eadr) && brk->cond.empty() && !brk->log && brk->logx.empty()
 		&& (brk->span == BRK_SPAN_NONE) && (brk->action == BRK_ACT_DBG);
 }
 
-// A click on the place: nothing there - a Fetch point on the cell; points, all off - on
-// again; else the plain ones are deleted and the rest turned off
+// A click on the place: nothing there - a Fetch point on the cell, or on the CPU address
+// where no memory is; points, all off - on again; else the plain ones are deleted and the
+// rest turned off
 void xDisasmTable::toggleMark(int row) {
 	Computer* comp = conf.zx;
 	int adr = model->dasm[row].adr;
@@ -1846,8 +1848,11 @@ void xDisasmTable::toggleMark(int row) {
 		EmuLock lock;
 		std::vector<xBrkPoint*> points = dasm_points(comp, adr);
 		if (points.empty()) {
-			int area = dasm_brk_cell(comp, &adr, dasm_access(comp, adr));
-			brkXor(BRK_MEMCELL, area | MEM_BRK_FETCH, adr, -1, 1);
+			int type = dasm_xadr(comp, adr, dasm_access(comp, adr)).type;
+			bool cell = (type == MEM_RAM) || (type == MEM_ROM) || ((type == MEM_DIV) && comp->div)
+				|| ((type == MEM_SLOT) && comp->slot->brkMap);
+			int area = cell ? dasm_brk_cell(comp, &adr, dasm_access(comp, adr)) : 0;
+			brkXor(cell ? BRK_MEMCELL : BRK_CPUADR, area | MEM_BRK_FETCH, adr, -1, 1);
 		} else {
 			bool on = false;
 			for (xBrkPoint* brk : points)
@@ -1870,6 +1875,14 @@ void xDisasmTable::toggleMark(int row) {
 	emit rqRefill();
 }
 
+// A press outside an open editor closes it before it gets here, and an address typed
+// there has moved the listing: the row under the mouse is not the one clicked
+void xDisasmTable::closeEditor(QWidget* wid, QAbstractItemDelegate::EndEditHint hint) {
+	edited = true;
+	QTimer::singleShot(0, this, [this]() {edited = false;});
+	QTableView::closeEditor(wid, hint);
+}
+
 // a quick second click is a click too, not the address's editor
 void xDisasmTable::mouseDoubleClickEvent(QMouseEvent* ev) {
 	int row = (ev->button() == Qt::LeftButton) ? markRow(ev->pos()) : -1;
@@ -1885,7 +1898,7 @@ void xDisasmTable::mouseDoubleClickEvent(QMouseEvent* ev) {
 void xDisasmTable::mousePressEvent(QMouseEvent* ev) {
 	if ((ev->button() == Qt::LeftButton) && (ev->modifiers() == Qt::NoModifier) && (markRow(ev->pos()) >= 0)) {
 		marking = true;
-		toggleMark(markRow(ev->pos()));
+		if (!edited) toggleMark(markRow(ev->pos()));
 		return;
 	}
 	int row = rowAt(ev->pos().y());

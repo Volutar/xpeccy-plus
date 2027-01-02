@@ -118,6 +118,7 @@ class xDisasmTable : public QTableView {
 	private:
 		bool dragging;
 		bool marking = false;		// the button went down on a mark's place
+		bool edited = false;		// an editor closed in this turn of the event loop
 		void blockSet(int, int);
 		int markRow(const QPoint&);
 		void toggleMark(int);
@@ -147,6 +148,7 @@ class xDisasmTable : public QTableView {
 		void mousePressEvent(QMouseEvent*);
 		void mouseReleaseEvent(QMouseEvent*);
 		void mouseDoubleClickEvent(QMouseEvent*) override;
+		void closeEditor(QWidget*, QAbstractItemDelegate::EndEditHint) override;
 		void mouseMoveEvent(QMouseEvent*);
 		bool viewportEvent(QEvent*) override;
 		void wheelEvent(QWheelEvent*);
