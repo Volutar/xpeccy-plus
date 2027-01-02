@@ -36,8 +36,8 @@ or read the format from it alone.
 - A line whose first non-blank character is `;` is a comment line. Blank lines are skipped.
 - Words are separated by blanks (spaces or tabs). Keywords may be in any case; writers write
   them in lower case.
-- A record ends with its last field. Anything after the fields of a label or a data record is
-  ignored by this version and is reserved for later ones; `comment`, `open`, `machine` and
+- A record ends with its last field. Anything after the fields of a label, data, `num` or `adr`
+  record is ignored by this version and is reserved for later ones; `comment`, `open`, `machine` and
   `game` take the rest of their line, `rom`, `brk` and `watch` all of their words.
 
 ## Places
@@ -112,14 +112,13 @@ num WHERE                  the word in the instruction at WHERE is a number
 adr WHERE                  ... is an address
 ```
 
-`num BASIC48:0347`, `adr BASIC128:0039`. WHERE is `NAME:OFFSET`, a place in a ROM (below), where the
-instruction starts; only ROM lists use these records.
+`num BASIC48:0347`, `adr BASIC128:0039`. WHERE is where the instruction starts, as `NAME:OFFSET`,
+a place in a ROM (below). Only ROM lists have these records; in a label file they are skipped.
 
-The value of `LD rr,nn` may be an address or a number that only looks like one. Where that value
-has a name from a ROM list, the Debugger takes one below `0100` for a number and any other for an
-address. These two records are the exceptions: where the ROM's source says the opposite. They
-change only how the word is shown, and a label of the user's is always shown. In a label file they
-are skipped.
+The value of `LD rr,nn` may be an address, or a number that only looks like one. If a ROM list
+has a name for that value, the Debugger takes a value below `0100` for a number and any other for
+an address. A `num` or `adr` record is for an instruction where that is wrong. It changes only how
+the word is shown. A label of the user's is always shown.
 
 ### Comments
 
@@ -145,9 +144,13 @@ A ROM is known by its bytes: MD5 is the MD5 (32 hex digits) of a 16K bank. NAME 
 one NAME are the variants of one ROM. A `rom` record is a definition, not a header: it may stand
 anywhere in the file.
 
-`skip` lists what a variant has not: a label name, or `NAME:OFFSET` - data or a `num` or `adr`
-record that starts at that offset - or `NAME:START-END` - one that starts anywhere in that
-range. A patched copy of a ROM in a clone keeps the names of the code that did not move.
+`skip` lists what a variant has not. Each X is one of these:
+
+- a label name;
+- `NAME:OFFSET`: the data, `num` or `adr` record that starts at that offset;
+- `NAME:START-END`: every such record that starts in that range.
+
+So a patched copy of a ROM in a clone keeps the names of the code that did not move.
 
 A ROM list (in `config/rom-labels`) uses `rom` records, labels, data, `num` and `adr` at `NAME:`
 places, and system variables at RAM places. A label's **namespace** is the part of its name

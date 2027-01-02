@@ -415,11 +415,13 @@ listing shows the short name. If the short name would mean something else now, t
 listing shows the full name, with the system's part paler, and a tip over it shows the
 full name.
 
-The value of `LD HL,nn` can be an address or only a number. In the code of a known ROM the
-Debugger knows which one it is: `LD HL,INT_FRAME`, but `LD HL,#0000`. In other code, such as
-a game's, a value below 0100 stays a number: `LD BC,#0010`, not `LD BC,PRINT_A_1`, as it is
-nearly always a count or a zero. The Next's `ADD HL,nn` is shown the same way. `CALL`, `JP`, `RST` and addresses in brackets keep the names, and a label of
-your own shows everywhere.
+The value of `LD HL,nn` can be an address or only a number. In the original code of a known
+ROM the Debugger knows which one it is: `LD HL,INT_FRAME`, but `LD HL,#0000`. In other code,
+such as a game's or what a clone adds to a ROM, it goes by the value. One below 0100 stays a
+number, as it is nearly always a count or a zero: `LD BC,#0010`, not `LD BC,PRINT_A_1`. One
+from 0100 up shows the ROM's name for that address, even if the program means a number. The
+Next's `ADD HL,nn` is shown the same way. `CALL`, `JP`, `RST` and addresses in brackets keep
+the names, and a label of your own shows everywhere.
 
 The ROM lists also say which parts of the ROM are data. Where you have marked nothing
 yourself, those parts are shown as data: the 48K's character set at 3D00 as `DB` rows, the
@@ -429,7 +431,7 @@ the disassembly that a list comes from has a `DEFB`, `DEFW` or `DEFM` line for e
 statement (the 48K, the 128K and +2 editors, the 128K's 48 BASIC), the data is shown the
 same way: the 48K's channel table has one `DW` on each row. Statements of one byte each,
 such as those of its key table and character set, share a row. A `DW` shows a name only if
-its word is an address in the same ROM or in RAM: the 128K's table of note periods is all
+its word is an address in the same ROM or in RAM. The 128K's table of note periods shows only
 numbers. Your own marks win over the ROM's, and the ROM's marks are not saved in a session.
 
 ```{index} system variables, CH_ADD, ERR_SP

@@ -34,8 +34,8 @@ before that point is upstream's history and is not repeated here.
 - **`--bench`**: if a file does not open, nothing is run and the exit code is 3.
 - **Drive sound**: when a 3.5" drive's head crosses several tracks at 12 ms a track, as on the
   +3, you now hear a recording made at that speed. *(recorded and cleaned up by Volutar)*
-- **Debugger**: in the code and tables of a known ROM, an address in that ROM shows its name, and a
-  number stays a number.
+- **Debugger**: in the code and tables of a known ROM, a number no longer shows as a label, and an
+  address below 0100 shows its name.
 
 ### Fixed
 
