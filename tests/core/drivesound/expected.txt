@@ -142,7 +142,7 @@ the motor: 2 starts and the first, 2 loops, 3 ends; a single step whole: yes; th
 == fdd35 joins
 3 ms: 192 steps, 198 joins, on a rising crossing: ok; played or let go: ok; let go only past the lag: ok; chained 186, own head 0
 6 ms: 192 steps, 199 joins, on a rising crossing: ok; played or let go: ok; let go only past the lag: ok; chained 185, own head 1
-12 ms: 192 steps, 199 joins, on a rising crossing: ok; played or let go: ok; let go only past the lag: ok; chained 185, own head 1
+12 ms: 192 steps, 198 joins, on a rising crossing: ok; played or let go: ok; let go only past the lag: ok; chained 185, own head 1
 20 ms: 192 steps, 199 joins, on a rising crossing: ok; played or let go: ok; let go only past the lag: ok; chained 64, own head 122
 30 ms: 192 steps, 202 joins, on a rising crossing: ok; played or let go: ok; let go only past the lag: ok; chained 0, own head 186
 0.02 ms: 192 steps, 166 joins, on a rising crossing: ok; played or let go: ok; let go only past the lag: ok; chained 154, own head 0
@@ -194,12 +194,12 @@ a single step in at track 100: the last step's head and tail, its window: ok
 a single step out at track 100: the last step's head and tail, its window: ok
 a single step in at track 127: the last step's head and tail, its window: ok
 a single step out at track 127: the last step's head and tail, its window: ok
-a pack of 1 tracks, 300 random seeks round its end: 40759 pieces, all in the pack: ok; 38395 chained twice in a row (the clamped ones, as main)
-a pack of 2 tracks, 300 random seeks round its end: 37827 pieces, all in the pack: ok; 34911 chained twice in a row (the clamped ones, as main)
-a pack of 5 tracks, 300 random seeks round its end: 39908 pieces, all in the pack: ok; 0 chained twice in a row (the clamped ones, as main)
+a pack of 1 tracks, 300 random seeks round its end: 40760 pieces, all in the pack: ok; 38396 chained twice in a row (the clamped ones, as main)
+a pack of 2 tracks, 300 random seeks round its end: 37828 pieces, all in the pack: ok; 34912 chained twice in a row (the clamped ones, as main)
+a pack of 5 tracks, 300 random seeks round its end: 39909 pieces, all in the pack: ok; 0 chained twice in a row (the clamped ones, as main)
 this pack, 300 random seeks round its end: 41921 pieces, all in the pack: ok; none chained twice in a row: ok
-its seek of 127, 300 random seeks round its end: 40536 pieces, all in the pack: ok; none chained twice in a row: ok
-inside the pack, seeks at 6, 3, 12 ms and a turbo: hash 01b8d4136e8dd891; as with the clamped pieces: ok
+its seek of 127, 300 random seeks round its end: 40535 pieces, all in the pack: ok; none chained twice in a row: ok
+inside the pack, seeks at 6, 3, 12 ms and a turbo: hash 60133df1d4b76640; as with the clamped pieces: ok
 == fdd35 motor
 on, off, on in its run-down, off: no jump past the recordings' own or the loop's: ok
 it runs down and stops: ok
@@ -275,17 +275,20 @@ on 9 ms of every 10: heard: ok
 on 1 ms of every 10: not heard: ok
 silenced running, taken anew stopped: nothing heard: ok
 == fdd35 rates
-the 12 ms seek: 83 tracks, for steps 485 to 538 samples apart, pieces of 466 to 574, hash 207e4e154a88c4c5
-0 to 79 at 12 ms: its pieces in order after the first step's window: ok; no other seek's: ok; on a rising crossing: ok; let go 0, own head 0
-79 to 0 at 12 ms: its pieces in order after the first step's window: ok; no other seek's: ok; on a rising crossing: ok; let go 0, own head 0
-0 to 39 at 12 ms: its pieces in order after the first step's window: ok; no other seek's: ok; on a rising crossing: ok; let go 0, own head 0
-39 to 0 at 12 ms: its pieces in order after the first step's window: ok; no other seek's: ok; on a rising crossing: ok; let go 0, own head 0
-0 to 83 at 12 ms: its pieces in order after the first step's window: ok; no other seek's: ok; on a rising crossing: ok; let go 0, own head 0
-83 to 0 at 12 ms: its pieces in order after the first step's window: ok; no other seek's: ok; on a rising crossing: ok; let go 0, own head 0
-0 to 2 at 12 ms: its pieces in order after the first step's window: ok; no other seek's: ok; on a rising crossing: ok; let go 0, own head 0
-2 to 0 at 12 ms: its pieces in order after the first step's window: ok; no other seek's: ok; on a rising crossing: ok; let go 0, own head 0
-10 to 13 at 12 ms: its pieces in order after the first step's window: ok; no other seek's: ok; on a rising crossing: ok; let go 0, own head 0
-50 to 49 at 12 ms: its pieces in order after the first step's window: ok; no other seek's: ok; on a rising crossing: ok; let go 0, own head 0
+the 12 ms seek: 83 tracks, for steps 485 to 538 samples apart, pieces of 466 to 574, hash b8d3942113c090e4; 166 first steps go on in it
+0 to 79 at 12 ms: its pieces in order after the first step: ok; no other seek's: ok; on a rising crossing: ok; let go 0, own head 0
+79 to 0 at 12 ms: its pieces in order after the first step: ok; no other seek's: ok; on a rising crossing: ok; let go 0, own head 0
+0 to 39 at 12 ms: its pieces in order after the first step: ok; no other seek's: ok; on a rising crossing: ok; let go 0, own head 0
+39 to 0 at 12 ms: its pieces in order after the first step: ok; no other seek's: ok; on a rising crossing: ok; let go 0, own head 0
+0 to 83 at 12 ms: its pieces in order after the first step: ok; no other seek's: ok; on a rising crossing: ok; let go 0, own head 0
+83 to 0 at 12 ms: its pieces in order after the first step: ok; no other seek's: ok; on a rising crossing: ok; let go 0, own head 0
+0 to 2 at 12 ms: its pieces in order after the first step: ok; no other seek's: ok; on a rising crossing: ok; let go 0, own head 0
+2 to 0 at 12 ms: its pieces in order after the first step: ok; no other seek's: ok; on a rising crossing: ok; let go 0, own head 0
+10 to 13 at 12 ms: its pieces in order after the first step: ok; no other seek's: ok; on a rising crossing: ok; let go 0, own head 0
+50 to 49 at 12 ms: its pieces in order after the first step: ok; no other seek's: ok; on a rising crossing: ok; let go 0, own head 0
+72 to 80 at 12 ms: its pieces in order after the first step: ok; no other seek's: ok; on a rising crossing: ok; let go 0, own head 0
+72 to 74 at 12 ms: its pieces in order after the first step: ok; no other seek's: ok; on a rising crossing: ok; let go 0, own head 0
+68 to 60 at 12 ms: its pieces in order after the first step: ok; no other seek's: ok; on a rising crossing: ok; let go 0, own head 0
 0.02 ms a step: the 6 ms seek; 43 steps heard, 0 of another seek, 36 let go: ok
 3 ms a step: the 6 ms seek; 79 steps heard, 0 of another seek, 0 let go: ok
 6 ms a step: the 6 ms seek; 79 steps heard, 0 of another seek, 0 let go: ok
