@@ -2436,6 +2436,7 @@ static void mac_switch(const std::string& id, const xMachine* mac) {
 		sdcCloseFile(conf.zx->div->card[0]);
 		sdcCloseFile(conf.zx->div->card[1]);
 	}
+	x_keys_gone();
 	conf.macId = id;
 	macNvHost = false;		// the new machine's own, read from its files below
 	mac_from_def(mac);
@@ -2445,7 +2446,6 @@ static void mac_switch(const std::string& id, const xMachine* mac) {
 	loadPalette();
 	xm_load_nvram();
 	comp_kbd_release(conf.zx);
-	x_keys_gone();
 	loadKeys();		// a machine with no keyboard puts the joystick on the keys
 	mouseReleaseAll(conf.zx->mouse);
 	comp_power_on(conf.zx);

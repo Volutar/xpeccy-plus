@@ -114,11 +114,24 @@ void x_key_hand(Computer* comp, keyEntry* ent, int press, int grab) {
 
 std::atomic<unsigned> xKeysGone(0);
 
+// one by one: a PC keyboard keeps its Shift flags and the codes of its keys, which
+// kbdReleaseAll() knows nothing of
+static void hands_up(Computer* comp, std::vector<handKey>& keys) {
+	if (!comp || !hw_reads_pc_kbd(comp->hw)) return;
+	for (handKey& k : keys) x_key_grab(comp, &k.ent, 0, comp->keyb->grab);
+}
+
 void x_keys_gone() {
 	if (np_active()) return;	// the slot holds them still
+	emu_lock();
 	xKeysGone.fetch_add(1);
-	QMutexLocker lk(&handMx);
-	handKeys.clear();
+	std::vector<handKey> keys;
+	{
+		QMutexLocker lk(&handMx);
+		keys.swap(handKeys);
+	}
+	hands_up(conf.zx, keys);
+	emu_unlock();
 }
 
 void x_kbd_release_all(Keyboard* kbd) {
@@ -132,11 +145,7 @@ void x_kbd_release_all(Keyboard* kbd) {
 	if (np_active()) {
 		np_in_release_all();
 	} else {
-		// one by one first: a PC keyboard keeps its Shift flags and the codes of its keys,
-		// which the matrix below knows nothing of
-		if (hw_reads_pc_kbd(conf.zx->hw)) {
-			for (handKey& k : keys) x_key_grab(conf.zx, &k.ent, 0, conf.zx->keyb->grab);
-		}
+		hands_up(conf.zx, keys);
 		kbdReleaseAll(kbd);
 	}
 	press_again(conf.zx);		// with no frame between: the machine sees them held on
