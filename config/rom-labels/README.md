@@ -134,7 +134,7 @@ Written for this project, MIT license.
 ## TR-DOS - Marcos Cruz, by his permission
 
 `trdos.labels` (the entry points at #3D00-#3D2F, every TR-DOS page), `trdos-503.labels`
-(TR-DOS 5.03, 5.04T and the clones' pages with its code at the same places, 208 names, 106
+(TR-DOS 5.03, 5.04T and the clones' pages with its code at the same places, 208 names, 113
 data ranges), `trdos-prof39f-bank-3.labels` and `trdos-zxevo-fe-bank-9.labels` (builds whose
 code moved, 200 names each), `sysvars-trdos.labels` (81 variables, #5CB6-#5D39). Names and
 data ranges from "TR-DOS Disassembled" by Marcos Cruz (programandala.net, 2016-2017,
@@ -147,7 +147,9 @@ table gives the LOAD token; `message.insert_destination_disk` moved from #2725 (
 instruction) to #2785, where that text is; the message, token and title blocks shown as
 text; of the variables, the names of single bytes inside one (`filename.1`, `.high`) and the
 fields of a disk sector in the buffer left out. On a build whose code moved, his names go
-where it has the same code, and the functions and commands where its own tables point.
+where it has the same code, and the functions and commands where its own tables point. Changed on
+2027-01-02: two of his words after `RST #20` that are code (#1081, #19D2) left out, and the words
+after `RST #20` in the code the clones add marked.
 
 ## System variables - Xpeccy+
 
