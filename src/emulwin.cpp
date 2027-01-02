@@ -2408,13 +2408,14 @@ void MainWin::ringPush(bool prev) {
 	ringCount++;
 }
 
-// Redraw now: the one place the picture is drawn (see paintEvent).
+// The frame drawn now, whole (see paintEvent)
 void MainWin::presentFrame() {
 	diskTrkFrame();		// before the paint: the status bar's icon is not set from inside it
 	paintOwed = 1;
 	paintNow();
 }
 
+// Every paint of our own: a frame's (presentFrame) or the light's between two (backPresent)
 void MainWin::paintNow() {
 	const long long now = paceClockNs();
 	if (paintCount) paintGapMax = std::max(paintGapMax, now - paintAt);
@@ -2756,13 +2757,13 @@ void MainWin::refitPicture() {
 void MainWin::paintGLView() {
 	// Qt paints the window on its own too - an expose, a menu closing. The
 	// framebuffer keeps the last frame for that, and the frame is drawn only
-	// when presentFrame() asks. Updates are not switched off instead: Qt then
-	// skips this widget when it paints the window, and the window's background
-	// stays over the picture.
+	// when presentFrame() asks (backPresent(): that frame with the light moved on).
+	// Updates are not switched off instead: Qt then skips this widget when it paints
+	// the window, and the window's background stays over the picture.
 	// A new framebuffer is the one exception: a size change leaves it empty, and
 	// it would show black until the next frame comes.
 	if (!paintOwed) {
-		if (backOwed) paintBack();
+		if (backOwed) backPaint();
 		return;
 	}
 	paintOwed = 0;
@@ -2876,8 +2877,8 @@ void MainWin::paintGLView() {
 	paintTop(pnt);
 }
 
-// What goes over the picture, to the paint's end. again: over a frame painted already - the
-// machine is not read, and no shot or video takes it
+// What goes over the picture, to the paint's end. again: over a frame painted already - what the
+// machine has used since waits for the next frame's signs, and no shot or video takes this paint
 void MainWin::paintTop(QPainter& pnt, bool again) {
 	drawWatches(pnt);
 	// with the user's own lines, before the indicators go on

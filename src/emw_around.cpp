@@ -983,7 +983,7 @@ void MainWin::aroundEdges(const QRect* clip, bool more) {
 }
 
 // a light runs behind the cabinet of the last paint
-bool MainWin::backRuns() const {
+bool MainWin::backLightOn() const {
 	return bezelOn && aroundOk && backTex && backHex && backRun;
 }
 
@@ -991,7 +991,7 @@ bool MainWin::backRuns() const {
 void MainWin::backStep() {
 	if (backHold >= 0) {
 		backClock = backHold;
-	} else if (backRuns()) {
+	} else if (backLightOn()) {
 		const qint64 ns = backTick.isValid() ? backTick.nsecsElapsed() : 0;
 		backTick.start();
 		backClock = std::fmod(backClock + std::min<qint64>(ns, 100000000) / 1e9, 4096.0);
@@ -1001,8 +1001,8 @@ void MainWin::backStep() {
 }
 
 // (a pause, a rewind and the file menu paint as often as x1 does)
-bool MainWin::backWanted() const {
-	return (conf.emu.speed < 1.0) && !conf.emu.pause && !conf.emu.fast && backRuns() && (backHold < 0)
+bool MainWin::backLightDue() const {
+	return (conf.emu.speed < 1.0) && !conf.emu.pause && !conf.emu.fast && backLightOn() && (backHold < 0)
 		&& !rewind_active() && !bootmenu_on();
 }
 
@@ -1010,16 +1010,16 @@ bool MainWin::backWanted() const {
 // them too, as often as at x1. Counted from the frame: the last is a whole step before the next one
 void MainWin::backPlan() {
 	backTmr.stop();
-	if (!backWanted()) return;
+	if (!backLightDue()) return;
 	const double step = conf.zx->vid->nsPerFrame;
 	const double gone = paceClockNs() - backFrom;
-	const int turn = int(std::floor(gone / step + 0.5)) + 1;	// a late one is left out
+	const int turn = int(std::lround(gone / step)) + 1;	// a late one is left out
 	if (turn >= int(std::lround(1.0 / conf.emu.speed))) return;
 	backTmr.start(std::max(0, int(std::lround((turn * step - gone) / 1e6))));
 }
 
 void MainWin::backPresent() {
-	if (!backWanted()) return;
+	if (!backLightDue()) return;
 	const QWindow* win = frame->windowHandle();
 	// (a new size or look waits for the next frame, and so does the light)
 	if (win && win->isExposed() && !refit && !chain.pending()) {
@@ -1031,7 +1031,7 @@ void MainWin::backPresent() {
 }
 
 // The last frame again with the light moved on: its look is not run, so no afterglow or mix goes on
-void MainWin::paintBack() {
+void MainWin::backPaint() {
 	QPainter pnt(glw->canvas());
 	pnt.beginNativePainting();
 	backStep();
@@ -1042,8 +1042,8 @@ void MainWin::paintBack() {
 	paintTop(pnt, true);
 }
 
-// The picture and what is around it. clip: a part of the window drawn again from what
-// the paint left (the slot under REC); the caller has scissored to it.
+// The picture and what is around it. clip: drawn again from what the paint left - a part of the
+// window the caller has scissored to (the slot under REC), or all of it, no scissor (backPaint)
 void MainWin::aroundPaint(const QRect* clip) {
 	const QRect pic = chainFrame.pic;
 	const QSize view = chainFrame.view;
