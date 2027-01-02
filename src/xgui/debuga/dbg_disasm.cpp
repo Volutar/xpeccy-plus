@@ -433,6 +433,16 @@ static bool dasm_word_imm(const QString& cmd) {
 	return (cmd.startsWith("LD ") || cmd.startsWith("ADD ")) && !cmd.contains('(');
 }
 
+// is the word an instruction puts into a pair a number, not the ROM name its value
+// has? A ROM list tells for its own code; elsewhere one below #0100 is: a count or
+// a zero far more often than an address, LD BC,#0010 is not PRINT_A_1
+static bool dasm_word_plain(Computer* comp, const dasmData& drow) {
+	if ((drow.oadr < 0) || !dasm_word_imm(drow.command)) return false;
+	xAdr xadr = dasm_xadr(comp, drow.adr);
+	unsigned char as = (xadr.type == MEM_ROM) ? labels_rom_oper(xadr.abs) : DBG_VIEW_CODE;
+	return (as == DBG_VIEW_CODE) ? (drow.oadr < 0x100) : (as == DBG_VIEW_WORD);
+}
+
 // Show Labels off: the operands keep their numbers too
 void placeLabel(Computer* comp, dasmData& drow) {
 	if (!conf.dbg.labels) return;
@@ -446,8 +456,7 @@ void placeLabel(Computer* comp, dasmData& drow) {
 	while (work && (shift < 64)) {		// as far back as the longest system variable
 		xadr = dasm_xadr(comp, drow.oadr - shift);
 		lab = find_label(xadr, &rom, LAB_SYSVAR);
-		// a count or a zero far more often than an address: LD BC,#0010 is not PRINT_A_1
-		if (rom && (drow.oadr >= 0) && (drow.oadr < 0x100) && dasm_word_imm(drow.command)) return;
+		if (rom && dasm_word_plain(comp, drow)) return;
 		if (lab.isEmpty()) {
 			if (drow.oflag & OF_MEMADR) {
 				shift++;

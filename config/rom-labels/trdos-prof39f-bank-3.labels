@@ -21,6 +21,10 @@
 ; rom NAME <MD5 of a 16K bank> [skip what that bank has not], the bundled images
 ; above it; NAME:ADDR LABEL a name; db/dw/da/dm/dc NAME:ADDR LENGTH data, N*K for
 ; K statements of N.
+;
+; Changed for Xpeccy+ on 2027-01-02: a word that is a number, or an address in another
+; ROM, is dw, not da; num/adr NAME:ADDR: the word in the instruction there is a number /
+; an address, where the Debugger by itself would take it for the other.
 ; prof39f.rom bank 3
 rom TRDOS_PROF39F_BANK_3 95bd108b61c8bc4862529a8c8b4a7c91
 ; prof401.rom bank 3
@@ -283,3 +287,6 @@ dw TRDOS_PROF39F_BANK_3:3D95 1
 dw TRDOS_PROF39F_BANK_3:3D9E 1
 dw TRDOS_PROF39F_BANK_3:3DA3 1
 db TRDOS_PROF39F_BANK_3:3FF6 10
+num TRDOS_PROF39F_BANK_3:116F
+num TRDOS_PROF39F_BANK_3:176F
+num TRDOS_PROF39F_BANK_3:229A

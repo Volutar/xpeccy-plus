@@ -247,8 +247,9 @@ int main(int argc, char** argv) {
 	installDir = temp.path();
 	const char* lists[][2] = {
 		{"a.labels", "; a list\nrom LA %1\nLA:0010 SYSA.ENTRY\nLA:0020 SYSA.ONLYA\ndb LA:3D00 8\ndm LA:0100 4\n"
-			"db LA:3D10 3*2\n"},
-		{"b.labels", "rom LB %1 skip LB:0200 LB:3E00\nLB:0018 SYSB.ENTRY\ndw LB:0200 1\ndw LB:0300 1\ndb LB:3E00 2\n"},
+			"db LA:3D10 3*2\nnum LA:0040\nadr LA:0050\nlater LA:0060 1\n"},
+		{"b.labels", "rom LB %1 skip LB:0200 LB:3E00 LB:0070\nLB:0018 SYSB.ENTRY\ndw LB:0200 1\ndw LB:0300 1\ndb LB:3E00 2\n"
+			"num LB:0070\nadr LB:0078\n"},
 		{"b2.labels", "rom LB2 %1\nLB2:0020 SYSA.ONLYA\n"},
 		{"c.labels", "05:5C3D SYSA.ERR_SP\n05:5C3F SYSA.LIST_SP\n"},
 		{"d.labels", "05:5C00 SYSC.NOT_FITTED\n"},
@@ -283,6 +284,17 @@ int main(int argc, char** argv) {
 	check("statements of a data range", labels_rom_view(0x3D10) == (DBG_VIEW_BYTE | DBG_STMT)
 		&& labels_rom_view(0x3D11) == DBG_VIEW_BYTE && labels_rom_view(0x3D13) == (DBG_VIEW_BYTE | DBG_STMT)
 		&& labels_rom_view(0x3D15) == DBG_VIEW_BYTE && labels_rom_view(0x3D16) == DBG_VIEW_CODE);
+	check("what an instruction's word is, one dropped on that bank", labels_rom_oper(0x40) == DBG_VIEW_WORD
+		&& labels_rom_oper(0x50) == DBG_VIEW_ADDR && labels_rom_oper(0x70) == DBG_VIEW_CODE
+		&& labels_rom_oper(0x78) == DBG_VIEW_ADDR && labels_rom_oper(0x41) == DBG_VIEW_CODE
+		&& labels_rom_oper(MEM_16K + 0x40) == DBG_VIEW_CODE && labels_rom_view(0x40) == DBG_VIEW_CODE);
+	conf.dbg.romlabels = 0;
+	check("...nothing with ROM labels off", labels_rom_oper(0x40) == DBG_VIEW_CODE);
+	conf.dbg.romlabels = 1;
+	dtRecord oper;
+	check("...only at a place in a ROM", dt_parse_line("ADR LA:0050 later fields", &oper) && (oper.type == DT_REC_OPER)
+		&& (oper.view == DBG_VIEW_ADDR) && !dt_parse_line("num :8000", &oper) && !dt_parse_line("num LA:0040-0050", &oper)
+		&& !dt_parse_line("adr START", &oper) && !dt_parse_line("adr", &oper));
 	check("a name two lists of a bank share is one cell", labels_rom_cells("SYSA.ONLYA").size() == 1);
 	// ONLYA is SYSA's in bank 0 and SYSD's in bank 1: the one paged in
 	xExpr paged = xexpr_compile("ONLYA");

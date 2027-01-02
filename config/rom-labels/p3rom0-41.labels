@@ -26,6 +26,10 @@
 ; rom NAME <MD5 of a 16K bank> [skip what that bank has not], the bundled images
 ; above it; NAME:ADDR LABEL a name; db/dw/da/dm/dc NAME:ADDR LENGTH data, N*K for
 ; K statements of N.
+;
+; Changed for Xpeccy+ on 2027-01-02: a word that is a number, or an address in another
+; ROM, is dw, not da; num/adr NAME:ADDR: the word in the instruction there is a number /
+; an address, where the Debugger by itself would take it for the other.
 ; plus3-41.rom bank 0
 rom P3ROM0_41 dae4f68d3c2000a6ad6b5c4199448015
 P3ROM0_41:0000 P3ROM0.START
@@ -878,7 +882,8 @@ dw P3ROM0_41:02C2 1
 db P3ROM0_41:0356 22
 db P3ROM0_41:0396 13
 db P3ROM0_41:03A3 10
-dw P3ROM0_41:03AD 4
+da P3ROM0_41:03AD 3
+dw P3ROM0_41:03B3 1
 db P3ROM0_41:03B5 8
 db P3ROM0_41:03BD 21
 db P3ROM0_41:03D2 14
@@ -993,7 +998,7 @@ dc P3ROM0_41:2E71 24
 dc P3ROM0_41:2E89 23
 dc P3ROM0_41:2EA0 26
 dc P3ROM0_41:2EBA 26
-dw P3ROM0_41:2ED4 16
+da P3ROM0_41:2ED4 16
 dc P3ROM0_41:2EF4 24
 dc P3ROM0_41:2F0C 24
 dc P3ROM0_41:2F24 450
@@ -1020,3 +1025,10 @@ db P3ROM0_41:3EC9 55
 db P3ROM0_41:3F63 141
 db P3ROM0_41:3FF3 12
 db P3ROM0_41:3FFF 1
+adr P3ROM0_41:0039
+adr P3ROM0_41:0041
+num P3ROM0_41:011F
+adr P3ROM0_41:0179
+num P3ROM0_41:1995
+num P3ROM0_41:1AB0
+num P3ROM0_41:3580

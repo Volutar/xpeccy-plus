@@ -17,6 +17,10 @@
 ; rom NAME <MD5 of a 16K bank> [skip what that bank has not], the bundled images
 ; above it; NAME:ADDR LABEL a name; db/dw/da/dm/dc NAME:ADDR LENGTH data, N*K for
 ; K statements of N.
+;
+; Changed for Xpeccy+ on 2027-01-02: a word that is a number, or an address in another
+; ROM, is dw, not da; num/adr NAME:ADDR: the word in the instruction there is a number /
+; an address, where the Debugger by itself would take it for the other.
 ; 48.rom, alf.rom bank 1, zxevo-fe.rom bank 7
 rom BASIC48 4c42a2f075212361c3117015b107ff68
 ; 128-1.rom, 128p-1.rom, phoenix.rom bank 3, phoenix-07.rom bank 7, profi-bios20.rom bank 3, profi-kramis02.rom bank 3, tsconf.rom bank 3
@@ -1180,7 +1184,7 @@ db BASIC48:15BD 1
 da BASIC48:15BE 1*2
 db BASIC48:15C2 1*2
 db BASIC48:15C5 1
-da BASIC48:15C6 1*7
+dw BASIC48:15C6 1*7
 db BASIC48:15E5 1
 db BASIC48:160F 1
 db BASIC48:162D 2*3
@@ -1434,3 +1438,8 @@ db BASIC48:3852 1*8
 db BASIC48:385D 1*16
 db BASIC48:386E 1170
 db BASIC48:3D00 1*768
+num BASIC48:0347
+adr BASIC48:0C10
+num BASIC48:108E
+num BASIC48:116C
+num BASIC48:16F5

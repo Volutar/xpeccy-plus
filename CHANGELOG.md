@@ -32,6 +32,8 @@ before that point is upstream's history and is not repeated here.
 - **Control port**: `open` with a `.nex` or `.snx` file switches to the ZX Spectrum Next, as
   File > Open does.
 - **`--bench`**: if a file does not open, nothing is run and the exit code is 3.
+- **Debugger**: in the code and tables of a known ROM, an address shows its name and a number stays
+  a number, as in the ROM's disassembly.
 
 ### Fixed
 

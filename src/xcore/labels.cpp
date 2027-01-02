@@ -63,7 +63,13 @@ struct romLabData {
 	int step;		// bytes a statement takes, 0: one statement for all of it
 };
 
-// what a bank of a ROM's variant has not: names, and data starting in ranges
+// an instruction whose word the Debugger's rule for ROM names would take wrong
+struct romLabOper {
+	int start;
+	unsigned char view;	// DBG_VIEW_WORD: a number, DBG_VIEW_ADDR: an address
+};
+
+// what a bank of a ROM's variant has not: names, and data or instructions starting in ranges
 struct romSkip {
 	QSet<QString> names;
 	QList<QPair<int, int> > data;
@@ -87,6 +93,7 @@ struct romLabList {
 	QString mem;					// its rom name, BASIC48 of BASIC48:0556
 	QList<romLab> labs;
 	QList<romLabData> data;
+	QList<romLabOper> opers;
 	QSet<QString> spaces;				// the namespaces of its names
 	QHash<QByteArray, romSkip> banks;		// MD5 (hex) of a bank -> what it has not
 };
@@ -117,6 +124,7 @@ static QHash<int, QString> romByAbs;		// ROM cell -> full name, for the machine 
 static QMap<QString, QList<int> > romByName;	// full name -> its cells, lowest first
 static QHash<QString, QStringList> romShort;	// short name -> the full names it may stand for
 static QByteArray romView;			// ROM cell -> the data mark a list gives it
+static QHash<int, unsigned char> romOpers;	// ROM cell of an instruction -> what its word is
 static QHash<int, sysVar> sysByAbs;		// RAM cell -> system variable
 static QMap<QString, xAdr> sysByName;		// full name -> its cell
 static QHash<QString, QStringList> sysShort;
@@ -201,6 +209,12 @@ static void rom_list_file(const QString& path, romListSet& into) {
 					skipped++;
 				}
 				break;
+			case DT_REC_OPER: {
+				romLabOper op = {rec.at.ofs, (unsigned char)rec.view};
+				if (op.start < MEM_16K) list_of(rec.at.name).opers.append(op);
+				else skipped++;
+				break;
+			}
 			default:
 				skipped++;
 				break;
@@ -283,6 +297,7 @@ void labels_rom_scan(Computer* comp) {
 	romByAbs.clear();
 	romByName.clear();
 	romShort.clear();
+	romOpers.clear();
 	sysByAbs.clear();
 	sysByName.clear();
 	sysShort.clear();
@@ -311,6 +326,8 @@ void labels_rom_scan(Computer* comp) {
 					cell[ofs] = (char)(dat.view | (first ? DBG_STMT : 0));
 				}
 			}
+			foreach(const romLabOper& op, lst.opers)
+				if (!it->has_data(op.start)) romOpers[b * MEM_16K + op.start] = op.view;
 		}
 	}
 	// the system variables of the systems in the machine: cells of their bank, as
@@ -457,6 +474,13 @@ unsigned char labels_rom_view(int abs) {
 	if (!conf.dbg.romlabels || !conf.zx || romView.isEmpty()) return DBG_VIEW_CODE;
 	abs &= conf.zx->mem->romMask;
 	return (abs < romView.size()) ? (unsigned char)romView.at(abs) : DBG_VIEW_CODE;
+}
+
+// what a ROM list says of the word in the instruction at a ROM cell: DBG_VIEW_WORD
+// a number, DBG_VIEW_ADDR an address, DBG_VIEW_CODE nothing
+unsigned char labels_rom_oper(int abs) {
+	if (!conf.dbg.romlabels || !conf.zx) return DBG_VIEW_CODE;
+	return romOpers.value(abs & conf.zx->mem->romMask, DBG_VIEW_CODE);
 }
 
 // Where the CPU sees ROM cell abs now, -1 if nowhere. A page number past the
@@ -1525,6 +1549,7 @@ static int labels_read(const QString& path) {
 			case DT_REC_BRK:
 				later.append(qMakePair(num, rec));
 				break;
+			case DT_REC_OPER:		// a ROM list's
 			case DT_REC_UNKNOWN:
 				unknown++;
 				break;

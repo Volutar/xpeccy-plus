@@ -287,6 +287,7 @@ bool labels_shared(const QString&);	// a bare name of several systems: it follow
 QStringList labels_candidates(const QString&);	// every full name a bare one could stand for
 unsigned long long labels_paging_key();	// what the 16K windows hold now: a shared name's cache key
 unsigned char labels_rom_view(int abs);	// the data mark a ROM list gives a ROM cell
+unsigned char labels_rom_oper(int abs);	// ...and what the word in an instruction there is
 int labels_sys_size(xAdr);		// a system variable's size at that cell, 0 if none
 void labels_full(bool);			// built-in names with their namespace while on
 int labels_ns_len(const QString&);	// the namespace's length in BASIC48.LD_BYTES, 0 if none

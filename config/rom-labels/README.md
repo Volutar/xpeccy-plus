@@ -30,9 +30,11 @@ uses these lines of it:
 rom BASIC48 <MD5> [skip X...]       a 16K bank the list fits; X: a name, or where data it has
                                     not starts (an offset, or a range of them)
 BASIC48:0556 BASIC48.LD_BYTES       a name: the ROM's name and the offset in it, the full name
-db BASIC48:3D00 768                 data: db, dw, da (words shown as addresses), dm (text),
+db BASIC48:3D00 768                 data: db, dw, da (words that are addresses), dm (text),
 dc BASIC48:0095 368                 dc (text whose strings end with bit 7); the length in
                                     bytes or words, N*K for K statements of N
+num BASIC48:0347                    the word in the instruction there is a number
+adr BASIC48:0C10                    ... is an address
 05:5C3A BASIC48.ERR_NR 1            a system variable: RAM bank 5 at its CPU address, the size
 ```
 
@@ -41,6 +43,14 @@ each name. A system variable is there while a ROM with names of its namespace is
 source gives each statement of data a line of its own (Richard Dymond's and Paul Farrow's
 `DEFB`, `DEFW`, `DEFM` lines), the list's data is cut into those statements, so the Debugger
 shows a table row by row as the disassembly does; a string ending with bit 7 stays one `dc`.
+
+`da` is for the address of a place in the same ROM or in RAM. A number is `dw`, and so is an
+address in another ROM (the word after `RST #28`), which has nothing to do with the name this ROM
+has there. `num` and `adr` are the exceptions to the Debugger's own rule for `LD rr,nn`, by which a
+ROM name is shown for a value from #0100 up. What a word is comes from the list's source: Richard
+Dymond marks the numbers in his, Paul Farrow writes an address of the ROM as `L0048` and a number
+as `$0048`. Klive IDE's and Marcos Cruz's files have no such mark, so there it comes from Klive's
+comments and from the code.
 
 ## 48K BASIC - Richard Dymond, CC BY-SA 3.0
 
@@ -54,8 +64,8 @@ of 2026-11-10); his comments, which hold the book's annotations, are not taken. 
 separate data file, read by the program at run time and not built into it, so the program
 itself stays under the MIT license. Changed for Xpeccy+ on 2026-11-10: `val` renamed
 `val_fn`, since `VAL` is one of the pseudo-variables of the Debugger's expressions; data
-ranges from his `DEFB`, `DEFS` (both shown as bytes), `DEFM` (text) and `DEFW` (addresses)
-lines; the system variables left out (`sysvars-basic48.labels` has them, from the manual).
+ranges from his `DEFB`, `DEFS` (both shown as bytes), `DEFM` (text) and `DEFW` (addresses or,
+where he marks them, numbers) lines; the system variables left out (`sysvars-basic48.labels` has them, from the manual).
 
 ## 128K, +2A/+3 - Klive IDE, MIT
 
@@ -107,7 +117,7 @@ Tunes and Paul Farrow. In `basic48-sp128-1.labels`, the names and data ranges of
 Disassembly" (13 December 2011) by Geoff Wearmouth and Paul Farrow. Used with his permission:
 "Sure, feel free. If it helps the debugger in your emulator then great!" (e-mail of
 2026-11-13). His comments are not taken. Changed for Xpeccy+ on 2026-11-13: data ranges from
-his `DEFB`, `DEFS` (bytes), `DEFW` (addresses) and `DEFM` (text) lines, a message's last
+his `DEFB`, `DEFS` (bytes), `DEFW` (addresses and numbers) and `DEFM` (text) lines, a message's last
 character (`'x'+$80`) and the (c) sign before one as part of its text; a hyphen in a ROM 1 name
 written as an underscore. A name of the 128K goes to the line of his +2 disassembly that
 matches the line of his 128K one it is on, or, for the few that match no line, where the +2

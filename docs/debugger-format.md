@@ -105,6 +105,22 @@ in Options) goes on over as many rows as it needs.
 A data record sets the view of its bytes and marks where each statement starts. A record at a
 CPU address goes cell by cell as the CPU sees them; any other place runs on in its memory.
 
+### Operands of a ROM's code
+
+```
+num WHERE                  the word in the instruction at WHERE is a number
+adr WHERE                  ... is an address
+```
+
+`num BASIC48:0347`, `adr BASIC128:0039`. WHERE is `NAME:OFFSET`, a place in a ROM (below), where the
+instruction starts; only ROM lists use these records.
+
+The value of `LD rr,nn` may be an address or a number that only looks like one. Where that value
+has a name from a ROM list, the Debugger takes one below `0100` for a number and any other for an
+address. These two records are the exceptions: where the ROM's source says the opposite. They
+change only how the word is shown, and a label of the user's is always shown. In a label file they
+are skipped.
+
 ### Comments
 
 ```
@@ -129,11 +145,11 @@ A ROM is known by its bytes: MD5 is the MD5 (32 hex digits) of a 16K bank. NAME 
 one NAME are the variants of one ROM. A `rom` record is a definition, not a header: it may stand
 anywhere in the file.
 
-`skip` lists what a variant has not: a label name, or `NAME:OFFSET` - data that starts at that
-offset - or `NAME:START-END` - data that starts anywhere in that range. A patched copy of a ROM
+`skip` lists what a variant has not: a label name, or `NAME:OFFSET` - data or a `num` or `adr`
+record that starts at that offset - or `NAME:START-END` - one that starts anywhere in that range. A patched copy of a ROM
 in a clone keeps the names of the code that did not move.
 
-A ROM list (in `config/rom-labels`) uses `rom` records, labels and data at `NAME:` places, and
+A ROM list (in `config/rom-labels`) uses `rom` records, labels, data, `num` and `adr` at `NAME:` places, and
 system variables at RAM places. A label's **namespace** is the part of its name before the first
 dot (`BASIC48` of `BASIC48.LD_BYTES`); a system variable of a list is there only while a ROM
 with names of its namespace is in the machine.
