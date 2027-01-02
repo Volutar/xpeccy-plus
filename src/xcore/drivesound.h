@@ -57,9 +57,7 @@ struct Chain {
 // A seek recorded at one rate: a piece a track each way (the mid), as many as the steps or more
 struct Seek {
 	std::vector<Pcm> mid[2];
-	// where in its piece a seek's first step goes on after its head, past the end: in the next
-	// piece; 0: it plays its own window
-	std::vector<int> into[2];
+	std::vector<int> into[2];	// where in its piece, or past it, a seek's first step goes on; 0: in its window
 	int seekTracks = 0;		// the pieces a set holds
 	double ms = 0;			// the rate it was recorded at
 	int ivFrom = 0;			// steps ivFrom..chainIv samples apart can chain its mids
@@ -77,7 +75,7 @@ struct Pack : Seek {			// its first seek, which takes its own rate and any faste
 	// a step's, one per track of each set: its head and tail, and win, its recording between them
 	std::vector<Pcm> head[2], win[2], tail[2];
 	std::vector<int> lead[2];	// the zero samples a head starts with
-	bool whole = false;		// a step on its own played as recorded, the seek's pieces from the second on
+	bool whole = false;		// a step on its own played as recorded; a seek's first one: see into
 	int knock = 4;			// the outward seek's first pieces, its knock and run-up: only where a seek starts
 	// the motor's recordings, one of each picked for a run; first, the start after a disk is
 	// put in (empty: one of the starts)
@@ -132,7 +130,7 @@ struct HeadLayer {
 	int lastSet = 0;		// the mid last taken
 	const Pcm* lastTail = nullptr;	// ...the tail to follow it
 	int lastM = -1;			// ...the piece it played
-	Seg late;			// a seek's second piece, where its first step's head ran into it
+	const Pcm* lastMid = nullptr;	// ...that piece
 	int upNext = 0;			// after a knock, the run-up's next piece; 0: none
 	bool lastPast = false;		// the last mid was past the pack or an edge piece
 	// for tests: every join's two samples (null: not kept), every mid's set and piece, and

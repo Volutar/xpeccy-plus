@@ -214,10 +214,9 @@ int Pack::piece_kind(const Pcm* p) const {
 	return PIECE_NONE;
 }
 
-// a seek one way and its cue table: a line a piece boundary, the third number where it was found;
-// the tenth, if there, where in the recording the first step of a seek from there goes on, in its
-// piece or the next
-static bool read_way(const FileReader& rd, const std::string& spec, int rate, Seek& sk, int set, std::string& err) {
+// a seek one way and its cue table: a line a piece boundary, the third number where it was found,
+// the tenth (for steps played whole) where a seek's first step goes on
+static bool read_way(const FileReader& rd, const std::string& spec, const Pack& pk, Seek& sk, int set, std::string& err) {
 	std::vector<std::string> w = words(spec);
 	if (w.size() != 2) {
 		err = "a recording and its cue table";
@@ -225,12 +224,12 @@ static bool read_way(const FileReader& rd, const std::string& spec, int rate, Se
 	}
 	Pcm s;
 	std::vector<std::vector<long>> rows;
-	if (!read_audio(rd, w[0], rate, s, err) || !read_rows(rd, w[1], rows, err)) return false;
+	if (!read_audio(rd, w[0], pk.rate, s, err) || !read_rows(rd, w[1], rows, err)) return false;
 	std::vector<long> at, into;
 	for (const std::vector<long>& r : rows) {
 		if (r.size() < 3) continue;
 		at.push_back(r[2]);
-		into.push_back((r.size() > 9) ? r[9] : 0);
+		into.push_back((pk.whole && (r.size() > 9)) ? r[9] : 0);
 	}
 	if (at.size() < 2) {
 		err = w[1] + ": no pieces";
@@ -241,7 +240,7 @@ static bool read_way(const FileReader& rd, const std::string& spec, int rate, Se
 			err = w[1] + ": a piece outside " + w[0];
 			return false;
 		}
-		if (into[k] && ((into[k] < at[k]) || (into[k] >= at[std::min(k + 2, at.size() - 1)]))) {
+		if (into[k] && ((into[k] <= at[k]) || (into[k] >= at[std::min(k + 2, at.size() - 1)]))) {
 			err = w[1] + ": a first step outside its piece and the next";
 			return false;
 		}
@@ -254,7 +253,7 @@ static bool read_way(const FileReader& rd, const std::string& spec, int rate, Se
 // a seek, both ways, and how far apart steps may be to play it; pk's steps are read before it
 static bool read_seek(const FileReader& rd, const std::string& key, const std::string& in, const std::string& out,
 		double ms, const Pack& pk, Seek& sk, std::string& err) {
-	if (!read_way(rd, in, pk.rate, sk, DIR_IN, err) || !read_way(rd, out, pk.rate, sk, DIR_OUT, err)) {
+	if (!read_way(rd, in, pk, sk, DIR_IN, err) || !read_way(rd, out, pk, sk, DIR_OUT, err)) {
 		err = key + ".in, .out: " + err;
 		return false;
 	}
@@ -587,19 +586,14 @@ void HeadLayer::take_mid(bool chained) {
 	if (midChained) midChained->push_back(chained);
 	if (midSeeks) midSeeks->push_back(sk);
 	assert((m >= 0) && (m < sk->seekTracks));
+	const Pcm* p = &sk->mid[set][m];
+	int from = (chained && (p == lastMid + 1)) ? cur.pos - cur.end : 0;	// a head ran past the piece before
+	lastMid = p;
 	// a step after its own head: its recorded window, with its head and tail the step as recorded;
 	// a seek's first one can go over to the seek's recording instead
-	const Pcm* p = &sk->mid[set][m];
-	int from = (chained && (p == late.p)) ? late.pos : 0;
-	late.p = nullptr;
 	if (pk->whole && !chained) {
 		if (goesOn) from = sk->into[set][m];
 		if (!from) p = &pk->win[set][k];
-		int size = (int)p->size();
-		if (from > size) {		// its piece is over by then
-			late = Seg::whole(&sk->mid[set][m + 1], from - size);
-			from = size;
-		}
 	}
 	start(p, from, MID);
 	stats.played++;
@@ -643,7 +637,6 @@ void HeadLayer::maybe_head(long long now) {
 float HeadLayer::next(long long now) {
 	maybe_head(now);
 	while (cur.p && !cur.live()) {
-		prevLast = cur.end > 0 ? (*cur.p)[cur.end - 1] : 0x7fffffff;
 		int was = state;
 		cur.p = nullptr;
 		if (was == HEAD) {
@@ -656,7 +649,7 @@ float HeadLayer::next(long long now) {
 		}
 	}
 	float v = 0;
-	if (cur.live()) v += (*cur.p)[cur.pos++];
+	if (cur.live()) v += prevLast = (*cur.p)[cur.pos++];
 	if (!ring.live() && ringThen && (ringFade < 0)) {	// a ringing mid goes on into its tail
 		ring = Seg::whole(ringThen);
 		ringThen = nullptr;

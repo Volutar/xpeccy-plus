@@ -511,6 +511,7 @@ static Pack cut_pack(const Pack& pk, int n) {
 	Pack sp = pk;
 	for (int set = 0; set < 2; set++) {
 		sp.mid[set].resize(n);
+		sp.into[set].resize(n);
 		if (n < pk.tracks) {
 			sp.head[set].resize(n);
 			sp.tail[set].resize(n);
@@ -520,7 +521,12 @@ static Pack cut_pack(const Pack& pk, int n) {
 	}
 	for (Seek& s : sp.more) {
 		s.seekTracks = std::min(n, s.seekTracks);
-		for (int set = 0; set < 2; set++) s.mid[set].resize(s.seekTracks);
+		for (int set = 0; set < 2; set++) {
+			s.mid[set].resize(s.seekTracks);
+			s.into[set].resize(s.seekTracks);
+			int& last = s.into[set].back();		// no piece after it to go on in
+			last = std::min(last, (int)s.mid[set].back().size());
+		}
 	}
 	sp.tracks = std::min(n, pk.tracks);
 	sp.seekTracks = n;
@@ -1262,7 +1268,10 @@ static void test_rates(Engine* e) {
 				lo = std::min(lo, p.size());
 				hi = std::max(hi, p.size());
 			}
-			for (int v : s.into[set]) into += (v > 0);
+			for (int v : s.into[set]) {
+				h = fnv(h, {(Pcm::value_type)v});
+				into += (v > 0);
+			}
 		}
 		printf("%s: %i tracks, for steps %i to %i samples apart, pieces of %zu to %zu, hash %016llx; %i first steps go on in it\n",
 			name(&s).c_str(), s.seekTracks, s.ivFrom, s.chainIv, lo, hi, h, into);
@@ -1288,14 +1297,14 @@ static void test_rates(Engine* e) {
 		Pcm want = pk.head[set][kl];
 		int m0 = h.pidx(r.from, dir, sk), from = (abs(r.to - r.from) > 1) ? sk.into[set][m0] : 0;
 		const Pcm& first = from ? sk.mid[set][m0] : pk.win[set][kl];
-		int skip = std::max(0, from - (int)first.size());	// the head ran into the next piece
-		want.insert(want.end(), first.begin() + from - skip, first.end());
+		size_t cut = want.size();
+		want.insert(want.end(), first.begin(), first.end());
 		for (int t = r.from + dir; t != r.to; t += dir) {
 			kl = h.sidx(t, dir);
 			const Pcm& m = sk.mid[set][h.pidx(t, dir, sk)];
-			want.insert(want.end(), m.begin() + skip, m.end());
-			skip = 0;
+			want.insert(want.end(), m.begin(), m.end());
 		}
+		want.erase(want.begin() + cut, want.begin() + cut + from);
 		want.insert(want.end(), pk.tail[set][kl].begin(), pk.tail[set][kl].end());
 		bool one = true, rising = true;
 		if (abs(r.to - r.from) > 1)
@@ -1318,6 +1327,56 @@ static void test_rates(Engine* e) {
 		for (const Seek* s : seeks) off += (s != (want ? want : &pk));
 		printf("%g ms a step: %s; %zu steps heard, %i of another seek, %i let go: %s\n", r, name(want).c_str(), seeks.size(), off,
 			h.stats.dropped, ok(!off && ((r < 3) || !h.stats.dropped) && (!want || !h.stats.separate)));
+	}
+	// where the first steps go on: the steps round there (from 4 ms before it to 3 after) against the
+	// recording, all of them together; best alike where the table says, within half a millisecond
+	for (int set = 0; set < 2; set++) {
+		Pcm rec;
+		for (const Pcm& m : sk.mid[set]) rec.insert(rec.end(), m.begin(), m.end());
+		const int A = pk.rate * 4 / 1000, B = pk.rate * 3 / 1000, R = pk.rate * 4 / 1000;
+		std::vector<double> like(2 * R + 1);
+		int n = 0;
+		long long at = 0;
+		for (int k = 0; k < pk.tracks; at += sk.mid[set][k++].size()) {
+			const Pcm &h = pk.head[set][k], &w = pk.win[set][k];
+			long long c = at + sk.into[set][k];
+			if (!sk.into[set][k] || ((int)h.size() < A) || ((int)w.size() < B) || (c < A + R) || (c + B + R > (long long)rec.size())) continue;
+			Pcm s(h.end() - A, h.end());
+			s.insert(s.end(), w.begin(), w.begin() + B);
+			double ss = 0;
+			for (auto v : s) ss += (double)v * v;
+			for (int o = -R; o <= R; o++) {
+				double rr = 0, sr = 0;
+				for (int i = 0; i < A + B; i++) {
+					double v = rec[c - A + o + i];
+					rr += v * v;
+					sr += v * s[i];
+				}
+				like[o + R] += sr / sqrt(ss * rr + 1);
+			}
+			n++;
+		}
+		if (!n) continue;
+		int off = (int)(std::max_element(like.begin(), like.end()) - like.begin()) - R;
+		printf("%i first steps %s: the recording goes on in time with them: %s\n", n, (set == DIR_IN) ? "in" : "out",
+			ok(abs(off) <= pk.rate / 2000));
+	}
+	// back at once after a first step whose head ran past its piece: the piece back whole
+	for (int set = 0; set < 2; set++) {
+		int dir = (set == DIR_IN) ? 1 : -1;
+		for (int k = 0; k < pk.tracks; k++) {
+			if (sk.into[set][k] <= (int)sk.mid[set][k].size()) continue;
+			int t = (dir > 0) ? k : pk.tracks - k;
+			HeadLayer h;
+			h.pk = &pk;
+			Pcm got = render_steps(h, {{10, dir}, {10 + ms, -dir}}, 600, t);
+			Pcm want = pk.head[set][k];
+			const Pcm &m = sk.mid[!set][h.pidx(t + dir, -dir, sk)], &e1 = pk.tail[!set][h.sidx(t + dir, -dir)];
+			want.insert(want.end(), m.begin(), m.end());
+			want.insert(want.end(), e1.begin(), e1.end());
+			printf("%i to %i and back at %g ms, the head past its piece: the piece back whole: %s\n", t, t + dir, ms,
+				ok(trimmed(got) == trimmed(want)));
+		}
 	}
 	// past its last track: its two edge pieces, turn about
 	{
@@ -1374,6 +1433,31 @@ static void test_rates(Engine* e) {
 		if (x) refused = false;
 		delete x;
 	}
+	// a first step outside its piece and the next, or at its very start: refused; not read with
+	// steps not whole
+	std::string table = in.substr(in.find(' ') + 1);
+	int told = 0, read = 0;
+	for (const char* first : {"1", "99999"}) {
+		for (bool whole : {true, false}) {
+			FileReader rd = [&](const std::string& file, std::vector<unsigned char>& data) {
+				if (!read_file(file, data)) return false;
+				std::string s = (file == "pack.conf") ? std::string("\nsteps.whole = ") + (whole ? "yes\n" : "no\n") : "";
+				if (file == table) {
+					data.clear();
+					s = "0 1 1 0 - - - - - " + std::string(first) + "\n";
+					for (int i = 1; i <= sk.seekTracks; i++) s += std::to_string(i) + " 0 " + std::to_string(1 + i * 500) + "\n";
+				}
+				data.insert(data.end(), s.begin(), s.end());
+				return true;
+			};
+			err.clear();
+			Engine* x = Engine::load(rd, err);
+			if (whole) told += !x && (err.find("a first step outside") != std::string::npos);
+			else read += (x != nullptr);
+			delete x;
+		}
+	}
+	printf("a first step outside its piece and the next: refused: %s; no matter with steps not whole: %s\n", ok(told == 2), ok(read == 2));
 	// seeks at near rates, the first at 12 ms and another at 13: the nearest that takes the steps
 	FileReader near = [&](const std::string& file, std::vector<unsigned char>& data) {
 		if (!read_file(file, data)) return false;
