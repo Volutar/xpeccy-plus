@@ -198,8 +198,8 @@ a pack of 1 tracks, 300 random seeks round its end: 40760 pieces, all in the pac
 a pack of 2 tracks, 300 random seeks round its end: 37828 pieces, all in the pack: ok; 34912 chained twice in a row (the clamped ones, as main)
 a pack of 5 tracks, 300 random seeks round its end: 39909 pieces, all in the pack: ok; 0 chained twice in a row (the clamped ones, as main)
 this pack, 300 random seeks round its end: 41921 pieces, all in the pack: ok; none chained twice in a row: ok
-its seek of 127, 300 random seeks round its end: 40535 pieces, all in the pack: ok; none chained twice in a row: ok
-inside the pack, seeks at 6, 3, 12 ms and a turbo: hash 60133df1d4b76640; as with the clamped pieces: ok
+its seek of 127, 300 random seeks round its end: 40536 pieces, all in the pack: ok; none chained twice in a row: ok
+inside the pack, seeks at 6, 3, 12 ms and a turbo: hash 61d76a72dfa7c11b; as with the clamped pieces: ok
 == fdd35 motor
 on, off, on in its run-down, off: no jump past the recordings' own or the loop's: ok
 it runs down and stops: ok
@@ -275,7 +275,7 @@ on 9 ms of every 10: heard: ok
 on 1 ms of every 10: not heard: ok
 silenced running, taken anew stopped: nothing heard: ok
 == fdd35 rates
-the 12 ms seek: 83 tracks, for steps 485 to 538 samples apart, pieces of 466 to 574, hash b8d3942113c090e4; 166 first steps go on in it
+the 12 ms seek: 83 tracks, for steps 485 to 538 samples apart, pieces of 466 to 574, hash cbaeeff5ab96f1aa; 166 first steps go on in it
 0 to 79 at 12 ms: its pieces in order after the first step: ok; no other seek's: ok; on a rising crossing: ok; let go 0, own head 0
 79 to 0 at 12 ms: its pieces in order after the first step: ok; no other seek's: ok; on a rising crossing: ok; let go 0, own head 0
 0 to 39 at 12 ms: its pieces in order after the first step: ok; no other seek's: ok; on a rising crossing: ok; let go 0, own head 0
@@ -304,7 +304,14 @@ the 12 ms seek: 83 tracks, for steps 485 to 538 samples apart, pieces of 466 to 
 20 ms a step: each on its own; 79 steps heard, 0 of another seek, 0 let go: ok
 24 ms a step: each on its own; 79 steps heard, 0 of another seek, 0 let go: ok
 30 ms a step: each on its own; 79 steps heard, 0 of another seek, 0 let go: ok
+82 first steps in: the recording goes on in time with them: ok
+82 first steps out: the recording goes on in time with them: ok
+72 to 73 and back at 12 ms, the head past its piece: the piece back whole: ok
+68 to 67 and back at 12 ms, the head past its piece: the piece back whole: ok
+6 to 5 and back at 12 ms, the head past its piece: the piece back whole: ok
+5 to 4 and back at 12 ms, the head past its piece: the piece back whole: ok
 70 to 100 to 70 at 12 ms: 60 pieces, none twice in a row: ok; on a rising crossing: ok
 200 runs of seeks at mixed rates: 45241 steps, 12638 by another seek, played or let go: ok; on a rising crossing: ok
+a first step outside its piece and the next: refused: ok; no matter with steps not whole: ok
 seeks at 12 and 13 ms: steps take the nearer: ok
 a rate out of range, one way only, no file, ways of two lengths, too many rates: refused: ok
