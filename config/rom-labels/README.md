@@ -156,7 +156,8 @@ text; of the variables, the names of single bytes inside one (`filename.1`, `.hi
 fields of a disk sector in the buffer left out. On a build whose code moved, his names go
 where it has the same code, and the functions and commands where its own tables point. Changed on
 2027-01-02: two of his words after `RST #20` that are code (#1081, #19D2) left out, and the words
-after `RST #20` in the code the clones add marked.
+after `RST #20` in the code the clones add marked, the table at #288C cut into bytes and addresses
+where the code moved, and `num` records added.
 
 ## System variables - Xpeccy+
 
