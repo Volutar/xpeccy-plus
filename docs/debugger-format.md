@@ -144,7 +144,7 @@ A ROM is known by its bytes: MD5 is the MD5 (32 hex digits) of a 16K bank. NAME 
 one NAME are the variants of one ROM. A `rom` record is a definition, not a header: it may stand
 anywhere in the file.
 
-`skip` lists what a variant has not. Each X is one of these:
+`skip` lists what a variant does not have. Each X is one of these:
 
 - a label name;
 - `NAME:OFFSET`: the data, `num` or `adr` record that starts at that offset;

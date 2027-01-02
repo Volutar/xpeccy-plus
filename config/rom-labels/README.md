@@ -27,7 +27,7 @@ The Debugger's text format, described in `docs/debugger-format.md` of the source
 uses these lines of it:
 
 ```
-rom BASIC48 <MD5> [skip X...]       a 16K bank the list fits. skip: what that bank has not.
+rom BASIC48 <MD5> [skip X...]       a 16K bank the list fits. skip: what it does not have.
                                     X is a name, or the offset (or a range of offsets)
                                     where a data, num or adr record starts
 BASIC48:0556 BASIC48.LD_BYTES       a name: the ROM's name and the offset in it, the full name
@@ -49,8 +49,8 @@ A word of data is `da` if it is an address in the same ROM or in RAM. Any other 
 includes an address in another ROM, such as the word after `RST #28`: this ROM's name for that
 address would be wrong.
 
-For the word in `LD rr,nn` the Debugger has a rule: a value from #0100 up shows the ROM's name, a
-lower one stays a number. `num` and `adr` mark the instructions where the rule is wrong.
+For the word in `LD rr,nn` the Debugger has a rule: if the ROM has a name for the value, one from
+#0100 up shows that name and a lower one stays a number. `num` and `adr` mark the instructions where the rule is wrong.
 
 The list's source says what a word is. Richard Dymond marks the numbers. Paul Farrow writes an
 address as `L0048` and a number as `$0048`. Klive IDE's and Marcos Cruz's files do not mark it, so
@@ -125,7 +125,7 @@ Tunes and Paul Farrow. In `basic48-sp128-1.labels`, the names and data ranges of
 Disassembly" (13 December 2011) by Geoff Wearmouth and Paul Farrow. Used with his permission:
 "Sure, feel free. If it helps the debugger in your emulator then great!" (e-mail of
 2026-11-13). His comments are not taken. Changed for Xpeccy+ on 2026-11-13: data ranges from
-his `DEFB`, `DEFS` (bytes), `DEFW` (words) and `DEFM` (text) lines, a message's last
+his `DEFB`, `DEFS` (bytes), `DEFW` (addresses) and `DEFM` (text) lines, a message's last
 character (`'x'+$80`) and the (c) sign before one as part of its text; a hyphen in a ROM 1 name
 written as an underscore. A name of the 128K goes to the line of his +2 disassembly that
 matches the line of his 128K one it is on, or, for the few that match no line, where the +2
