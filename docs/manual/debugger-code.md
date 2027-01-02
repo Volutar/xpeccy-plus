@@ -53,8 +53,7 @@ Some rows are not instructions:
   rows off.
 
 The row the CPU will run next, at PC, has its own color. Rows with a breakpoint have a mark
-before the address, and if the breakpoint is on, their text is in the breakpoint color. Click
-the place of the mark to set or clear a breakpoint (see
+before the address. Click the place of the mark to set or clear a breakpoint (see
 [Breakpoint marks](debugger-breakpoints.md#breakpoint-marks)). A selected block has its own
 color too. You set the colors on the **Debugger** page of **Options**.
 

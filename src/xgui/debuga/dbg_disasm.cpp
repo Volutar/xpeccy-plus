@@ -144,8 +144,6 @@ QVariant xDisasmModel::data(const QModelIndex& idx, int role) const {
 	QPixmap pxm;
 	QPixmap icn;
 	QPainter pnt;
-	// the PC row keeps its own color, its mark is enough
-	bool brkclr = dasm[row].isbrk && (!dasm[row].ispc || dasm[row].islab);
 	switch(role) {
 		case Qt::ToolTipRole:
 			// the address as a number, on its own row and on a label's
@@ -170,9 +168,7 @@ QVariant xDisasmModel::data(const QModelIndex& idx, int role) const {
 			}
 			break;
 		case Qt::ForegroundRole:
-			if (brkclr) {
-				clr = conf.pal["dbg.brk.txt"];
-			} else if ((col == 0) && dasm[row].islab && dasm[row].iscom) {
+			if ((col == 0) && dasm[row].islab && dasm[row].iscom) {
 				clr = QColor(Qt::gray);
 			} else if (dasm[row].ispc && !dasm[row].islab) {
 				clr = conf.pal["dbg.pc.txt"];
@@ -183,9 +179,8 @@ QVariant xDisasmModel::data(const QModelIndex& idx, int role) const {
 			//} else {
 			//	clr = conf.pal["dbg.table.txt"];
 			}
-			// address and opcodes are secondary, breakpoints stay loud
-			if (!brkclr &&
-				(((col == 0) && !dasm[row].islab && conf.dbg.dimadr) || ((col == 1) && conf.dbg.dimops))) {
+			// address and opcodes are secondary
+			if (((col == 0) && !dasm[row].islab && conf.dbg.dimadr) || ((col == 1) && conf.dbg.dimops)) {
 				QColor bgr;
 				if (dasm[row].ispc && !dasm[row].islab) {
 					bgr = conf.pal["dbg.pc.bg"];
