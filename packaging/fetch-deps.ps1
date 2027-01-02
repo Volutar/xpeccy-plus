@@ -55,9 +55,11 @@ function Get-File {
 		try {
 			Write-Host "downloading $Url"
 			Invoke-WebRequest $Url -OutFile $part -TimeoutSec 600
-			$head = [byte[]](Get-Content $part -AsByteStream -TotalCount 2)
-			$magic = if ($Url -like '*.zip') { 'PK' } else { "$([char]0x1f)$([char]0x8b)" }
-			if (-not $head -or ((-join [char[]]$head) -cne $magic)) { throw 'not the file asked for' }
+			$head = New-Object byte[] 2
+			$file = [IO.File]::OpenRead($part)	# Windows PowerShell 5.1 has no -AsByteStream
+			try { [void]$file.Read($head, 0, 2) } finally { $file.Close() }
+			$magic = if ($Url -like '*.zip') { '504B' } else { '1F8B' }
+			if (('{0:X2}{1:X2}' -f $head[0], $head[1]) -ne $magic) { throw 'not the file asked for' }
 			Move-Item $part $To -Force
 			return
 		} catch {
