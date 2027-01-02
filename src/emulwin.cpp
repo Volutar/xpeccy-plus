@@ -1214,6 +1214,9 @@ MainWin::MainWin(QMainWindow* frm) {
 	connect(&frm_tmr, SIGNAL(timeout()), this, SLOT(frame_timer()));
 	frm_tmr.setTimerType(Qt::PreciseTimer);
 	frm_tmr.start(20);
+	backTmr.setSingleShot(true);
+	backTmr.setTimerType(Qt::PreciseTimer);
+	connect(&backTmr, &QTimer::timeout, this, &MainWin::backPresent);
 
 	menuWatch(userMenu);
 	connect(qApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState st) {
@@ -2407,13 +2410,17 @@ void MainWin::ringPush(bool prev) {
 
 // Redraw now: the one place the picture is drawn (see paintEvent).
 void MainWin::presentFrame() {
+	diskTrkFrame();		// before the paint: the status bar's icon is not set from inside it
+	paintOwed = 1;
+	paintNow();
+}
+
+void MainWin::paintNow() {
 	const long long now = paceClockNs();
 	if (paintCount) paintGapMax = std::max(paintGapMax, now - paintAt);
 	paintAt = now;
 	paintCount++;
-	diskTrkFrame();		// before the paint: the status bar's icon is not set from inside it
 	blockSignals(true);
-	paintOwed = 1;
 	if (glw) {
 		glw->repaint();
 	} else {
@@ -2520,6 +2527,8 @@ void MainWin::d_frame() {
 	if (paints) {
 		presentFrame();
 		lateShown();
+		backFrom = paintAt;
+		backPlan();
 	}
 }
 
@@ -2752,7 +2761,10 @@ void MainWin::paintGLView() {
 	// stays over the picture.
 	// A new framebuffer is the one exception: a size change leaves it empty, and
 	// it would show black until the next frame comes.
-	if (!paintOwed) return;
+	if (!paintOwed) {
+		if (backOwed) paintBack();
+		return;
+	}
 	paintOwed = 0;
 	shotTick();
 	QPainter pnt(glw->canvas());
@@ -2861,9 +2873,15 @@ void MainWin::paintGLView() {
 	}
 	glFlush();
 	pnt.endNativePainting();
+	paintTop(pnt);
+}
+
+// What goes over the picture, to the paint's end. again: over a frame painted already - the
+// machine is not read, and no shot or video takes it
+void MainWin::paintTop(QPainter& pnt, bool again) {
 	drawWatches(pnt);
 	// with the user's own lines, before the indicators go on
-	if ((shotDue || shotClip) && (conf.scrShot.source == VREC_SRC_SCREEN)) {
+	if (!again && (shotDue || shotClip) && (conf.scrShot.source == VREC_SRC_SCREEN)) {
 		pnt.beginNativePainting();
 		grabPicture();
 		pnt.endNativePainting();
@@ -2873,10 +2891,10 @@ void MainWin::paintGLView() {
 	const bool marksAfter = vrec_wants_screen() && !conf.netplay.marksShot;
 	if (!marksAfter) drawNetMarks(pnt);
 	drawInputOsd(pnt);
-	drawIcons(pnt);
+	drawIcons(pnt, again);
 	pnt.end();
 	if (vrec_wants_screen()) {
-		grabScreen();
+		if (!again) grabScreen();
 		// the signs are the user's alone: the picture under REC is drawn again
 		int rec = ownSign;		// as drawIcons() just chose it
 		bool snow = osdSigns.on(OsdSigns::SNOW) && !snowFall->isVisible();	// the snowfall draws it while up
@@ -3300,10 +3318,9 @@ void MainWin::shotTake() {
 	shotGrab = QImage();
 }
 
-void MainWin::drawIcons(QPainter& pnt) {
+// the signs on the left, by what the machine did since the last frame painted
+void MainWin::signsTake() {
 	Computer* comp = conf.zx;
-	shotTake();
-// the signs on the left
 	// all of it hidden: the reads below are taken all the same
 	const bool shown = conf.osdShow;
 	const auto led = shown ? conf.led : decltype(conf.led)();
@@ -3358,6 +3375,18 @@ void MainWin::drawIcons(QPainter& pnt) {
 	comp->keyb->port = 0xff;
 // waveout
 	if (shown && conf.snd.wavout) osdSigns.show(OsdSigns::WAV, sign_wav);
+}
+
+// again: the signs on the left as they were
+void MainWin::drawIcons(QPainter& pnt, bool again) {
+	if (!again) {
+		shotTake();
+		signsTake();
+	}
+	Computer* comp = conf.zx;
+	const bool shown = conf.osdShow;
+	const auto led = shown ? conf.led : decltype(conf.led)();
+	const bool osd = !statusBar->isVisible();	// the status bar has these, when it is there
 	osdSigns.paint(pnt, led.fade);
 	if (!snowFall->isVisible() && !vrec_wants_screen()) osdSigns.paintSnow(pnt);
 // put the speed mode, VCR style, clear of the fps readout
@@ -3898,6 +3927,7 @@ void MainWin::closeEvent(QCloseEvent* ev) {
 		if (snd_wav_close() != ERR_OK) file_errors(ERR_CANT_WRITE);
 		vrec_wait();
 		frm_tmr.stop();
+		backTmr.stop();
 		killTimer(timid);
 		killTimer(secid);
 		watches_close();
