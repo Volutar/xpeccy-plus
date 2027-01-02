@@ -114,6 +114,7 @@ to the line under the cursor, without a breakpoint in the list (see
 
 A line with a breakpoint has a mark before its address. If the breakpoint is on, the text of
 the line is in the breakpoint color too, except on the line at PC, which keeps its own color.
+A hollow mark on that line has the color of its text.
 
 | Mark | Breakpoint |
 |---|---|
