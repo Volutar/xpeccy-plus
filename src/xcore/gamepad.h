@@ -58,6 +58,8 @@ typedef struct xJoyMapEntry {
 	int cnt = 0;		// turbo phase, see repTick()
 } xJoyMapEntry;
 
+bool pad_same_binding(const xJoyMapEntry&, const xJoyMapEntry&);	// the same input pressing the same thing
+
 // The joystick a player's joystick rows stand for. Changing it changes what
 // they press, never what presses them.
 enum {

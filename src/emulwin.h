@@ -1224,6 +1224,16 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		int mapHotkey(const QKeySequence&, int, Qt::Key*, Qt::KeyboardModifier*);
 		bool padHolds(int);
 		bool mapIsHotkey(const xJoyMapEntry&, int cut = -1);
+		// what the players' buttons have pressed and not let go of yet
+		struct padPress {
+			xGamepad* gp;
+			xJoyMapEntry ent;
+			unsigned gone;		// xKeysGone as it was pressed
+			bool met;		// mapReplayHeld()'s
+		};
+		QList<padPress> padDown;
+		bool mapCounts(const xJoyMapEntry&);
+		void mapSend(xGamepad*, const xJoyMapEntry&);
 		void mapReplayHeld(xGamepad*);
 		void mapDropKeys();
 		void mapChanges();
@@ -1236,7 +1246,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void winMods(int scan = 0, bool down = false);
 		void winModsLetGo();
 #endif
-		void mapOut(Computer*, const xJoyMapEntry&);
+		void mapOut(xGamepad*, const xJoyMapEntry&);
 		long long padTurboNs = 0;	// when turbo was last stepped
 		void mapZxKey(Computer*, int, bool, int stick = 0);
 		void machineKey(Computer*, keyEntry*, bool);

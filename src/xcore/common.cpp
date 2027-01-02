@@ -104,8 +104,11 @@ void x_key_hand(Computer* comp, keyEntry* ent, int press, int grab) {
 	x_key_grab(comp, ent, press, grab);
 }
 
+std::atomic<unsigned> xKeysGone(0);
+
 void x_kbd_release_all(Keyboard* kbd) {
 	emu_lock();
+	xKeysGone.fetch_add(1);
 	std::vector<keyEntry> keys;
 	{
 		QMutexLocker lk(&handMx);

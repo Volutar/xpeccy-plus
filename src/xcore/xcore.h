@@ -453,6 +453,7 @@ void x_key_grab(Computer*, keyEntry*, int press, int grab);	// with the host key
 bool key_same(const keyEntry*, const keyEntry*);
 void x_key_hand(Computer*, keyEntry*, int press, int grab);	// the user's: one let go of with all the keys is let go of once
 void x_kbd_release_all(Keyboard*);
+extern std::atomic<unsigned> xKeysGone;	// times all the keys were let go of: one held since before is up
 void x_kbd_raw(Keyboard*, keyEntry*, int press);	// past the board, as the virtual keyboard presses
 void x_nxrow(Keyboard*, int row, int col, int press);	// a Next extended key on the membrane
 void x_joy(Computer*, Joystick*, int mask, int press);
