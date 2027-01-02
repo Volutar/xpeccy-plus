@@ -132,9 +132,9 @@ A click to the left of the address:
 
 - sets a **Fetch** breakpoint on the memory cell if there is no mark;
 - switches the breakpoints on if the mark is hollow;
-- deletes the breakpoints if the mark is solid. Those on a range, or with a condition, a log,
-  a span or an action other than **Debugger**, are switched off instead, so a click never
-  loses what you typed in.
+- deletes the breakpoints that are on if the mark is solid. Those on a range, or with a
+  condition, a log, a span or an action other than **Debugger**, are switched off instead, so
+  a click never loses what you typed in.
 
 A breakpoint set by [DeZog](debugger-dezog.md) has a mark too, and its tip says so. A click
 there sets, deletes or switches your own breakpoints only.
