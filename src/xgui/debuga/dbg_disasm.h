@@ -32,6 +32,7 @@ enum {
 	BRK_MARK_COND = 1 << 3,
 	BRK_MARK_PASS = 1 << 4,		// does not stop: a counter, a screen dump
 	BRK_MARK_ROOM = 1 << 5,
+	BRK_MARK_PC = 1 << 6,		// on the PC row
 };
 #define BRK_MARK_ANY	(BRK_MARK_FETCH | BRK_MARK_DATA)
 #define BRK_MARK_WIDTH	18

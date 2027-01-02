@@ -323,6 +323,7 @@ static int dasm_mark(Computer* comp, const dasmData& drow) {
 		if (brk->cond.empty()) always = true;
 	}
 	if (top == 0) res |= BRK_MARK_OFF;
+	if (drow.ispc) res |= BRK_MARK_PC;
 	if (!stops) res |= BRK_MARK_PASS;
 	if (!always) res |= BRK_MARK_COND;
 	return res;
@@ -1205,9 +1206,11 @@ xDasmSyntax::xDasmSyntax(QObject* p):QStyledItemDelegate(p) {
 }
 
 // A disc: an instruction is run there; a square: a byte read or written; a diamond: a
-// point that does not stop. Hollow: off; a dot inside: it has a condition
+// point that does not stop. Hollow: off; a dot inside: it has a condition. A thin red
+// line is hard to see on the PC row's green: a hollow mark has the text's color there
 static void brk_mark_paint(QPainter* pnt, const QRect& cell, int mark) {
-	QColor clr = conf.pal["dbg.brk.txt"];
+	bool pcoff = (mark & BRK_MARK_PC) && (mark & BRK_MARK_OFF);
+	QColor clr = conf.pal[pcoff ? "dbg.pc.txt" : "dbg.brk.txt"];
 	int d = qMin(cell.height() - 6, BRK_MARK_WIDTH - 7);
 	QRectF rc(cell.left() + 3, cell.top() + (cell.height() - d) / 2, d, d);
 	QPointF mid = rc.center();
