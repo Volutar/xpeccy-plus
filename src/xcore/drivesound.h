@@ -54,10 +54,9 @@ struct Chain {
 	bool parse(const std::string& spec, int rate, std::string& err);
 };
 
-// A seek recorded at one rate: a piece a track each way (the mid), as many as the steps or
-// more. win, a step's own recording in the piece's place, and the tail after either.
+// A seek recorded at one rate: a piece a track each way (the mid), as many as the steps or more
 struct Seek {
-	std::vector<Pcm> mid[2], win[2], tail[2];
+	std::vector<Pcm> mid[2];
 	int seekTracks = 0;		// the pieces a set holds
 	double ms = 0;			// the rate it was recorded at
 	int ivFrom = 0;			// steps ivFrom..chainIv samples apart can chain its mids
@@ -72,7 +71,8 @@ struct Pack : Seek {			// its first seek, which takes its own rate and any faste
 	std::string author;
 	int rate = 44100;
 	int tracks = 0;			// steps a set holds
-	std::vector<Pcm> head[2];	// a step's, one per track of each set
+	// a step's, one per track of each set: its head and tail, and win, its recording between them
+	std::vector<Pcm> head[2], win[2], tail[2];
 	std::vector<int> lead[2];	// the zero samples a head starts with
 	bool whole = false;		// a step on its own played as recorded, the seek's pieces from the second on
 	int knock = 4;			// the outward seek's first pieces, its knock and run-up: only where a seek starts

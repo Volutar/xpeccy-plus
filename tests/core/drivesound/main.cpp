@@ -1254,21 +1254,16 @@ static void test_rates(Engine* e) {
 	};
 	for (const Seek& s : pk.more) {
 		unsigned long long h = 0xcbf29ce484222325ULL;
-		bool whole = true;
 		size_t lo = (size_t)-1, hi = 0;
 		for (int set = 0; set < 2; set++) {
-			for (const Pcm& p : s.mid[set]) h = fnv(h, p);
-			for (int k = 0; k < pk.tracks; k++) {
-				Pcm a = s.win[set][k], b = pk.win[set][k];
-				lo = std::min(lo, a.size());
-				hi = std::max(hi, a.size());
-				a.insert(a.end(), s.tail[set][k].begin(), s.tail[set][k].end());
-				b.insert(b.end(), pk.tail[set][k].begin(), pk.tail[set][k].end());
-				if (a != b) whole = false;
+			for (const Pcm& p : s.mid[set]) {
+				h = fnv(h, p);
+				lo = std::min(lo, p.size());
+				hi = std::max(hi, p.size());
 			}
 		}
-		printf("%s: %i tracks, for steps %i to %i samples apart, hash %016llx; a step's window %zu to %zu, with its tail the step as recorded: %s\n",
-			name(&s).c_str(), s.seekTracks, s.ivFrom, s.chainIv, h, lo, hi, ok(whole));
+		printf("%s: %i tracks, for steps %i to %i samples apart, pieces of %zu to %zu, hash %016llx\n",
+			name(&s).c_str(), s.seekTracks, s.ivFrom, s.chainIv, lo, hi, h);
 	}
 	const Seek& sk = pk.more[0];
 	double ms = sk.ms;
@@ -1287,13 +1282,13 @@ static void test_rates(Engine* e) {
 		Pcm got = render_steps(h, ev, 1800, r.from);
 		int kl = h.sidx(r.from, dir);
 		Pcm want = pk.head[set][kl];
-		want.insert(want.end(), sk.win[set][kl].begin(), sk.win[set][kl].end());
+		want.insert(want.end(), pk.win[set][kl].begin(), pk.win[set][kl].end());
 		for (int t = r.from + dir; t != r.to; t += dir) {
 			kl = h.sidx(t, dir);
 			const Pcm& m = sk.mid[set][h.pidx(t, dir, sk)];
 			want.insert(want.end(), m.begin(), m.end());
 		}
-		want.insert(want.end(), sk.tail[set][kl].begin(), sk.tail[set][kl].end());
+		want.insert(want.end(), pk.tail[set][kl].begin(), pk.tail[set][kl].end());
 		bool one = true, rising = true;
 		if (abs(r.to - r.from) > 1)
 			for (const Seek* s : seeks) one = one && (s == &sk);
