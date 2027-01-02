@@ -241,7 +241,8 @@ static bool read_way(const FileReader& rd, const std::string& spec, int rate, Se
 	return true;
 }
 
-// a seek both ways and the steps it takes; pk's steps are read before it
+// a seek, both ways, and how close the head's steps are for it to play; the recorded steps are
+// in pk by then
 static bool read_seek(const FileReader& rd, const std::string& key, const std::string& in, const std::string& out,
 		double ms, const Pack& pk, Seek& sk, std::string& err) {
 	if (!read_way(rd, in, pk.rate, sk, DIR_IN, err) || !read_way(rd, out, pk.rate, sk, DIR_OUT, err)) {
@@ -260,31 +261,6 @@ static bool read_seek(const FileReader& rd, const std::string& key, const std::s
 	sk.ms = ms;
 	// a step of the recorded seek and a little: the steps of a seek at its rate never miss it
 	sk.chainIv = (int)(pk.rate * (ms + 0.2) / 1000);
-	return true;
-}
-
-// pk's steps cut for the seek: the window up to the rising zero crossing nearest to a step at
-// its rate, the tail from there on; false: no room left for them in the pack
-static bool recut_steps(const Pack& pk, Seek& sk) {
-	const int len = (int)(pk.rate * sk.ms / 1000);
-	for (int set = 0; set < 2; set++)
-		for (size_t k = 0; k < pk.win[set].size(); k++)
-			packLeft -= (long long)(pk.win[set][k].size() + pk.tail[set][k].size());
-	if (packLeft < 0) return false;
-	for (int set = 0; set < 2; set++) {
-		for (size_t k = 0; k < pk.win[set].size(); k++) {
-			Pcm s = pk.win[set][k];
-			s.insert(s.end(), pk.tail[set][k].begin(), pk.tail[set][k].end());
-			int cut = (int)s.size();		// no crossing: the step whole
-			for (int i = 1, best = -1; i < (int)s.size(); i++) {
-				if ((s[i - 1] >= 0) || (s[i] < 0) || ((best >= 0) && (abs(i - len) >= best))) continue;
-				best = abs(i - len);
-				cut = i;
-			}
-			sk.win[set].push_back(Pcm(s.begin(), s.begin() + cut));
-			sk.tail[set].push_back(Pcm(s.begin() + cut, s.end()));
-		}
-	}
 	return true;
 }
 
@@ -309,12 +285,8 @@ static bool read_more(const FileReader& rd, std::map<std::string, std::string>& 
 		const std::string key = "seek." + std::to_string(ms);
 		Seek sk;
 		if (!read_seek(rd, key, kv[key + ".in"], kv[key + ".out"], ms, pk, sk, err)) return false;
-		if (!recut_steps(pk, sk)) {
-			err = key + ": too long with the rest (" + std::to_string((int)DSND_PACK_SECONDS / 60) + " minutes a pack)";
-			return false;
-		}
-		// its pieces are longer than faster steps are apart: to 11/12 of its rate a seek across
-		// the disk still keeps up (one recorded at over some 36 ms lets steps go)
+		// steps a little faster than its rate play it too, each piece 1/12 of its length late at
+		// most: over 83 tracks that stays within lagCap, 250 ms, for a rate of up to 36 ms
 		sk.ivFrom = (int)(pk.rate * ms * 11 / 12000);
 		pk.more.push_back(std::move(sk));
 	}
@@ -597,7 +569,7 @@ void HeadLayer::take_mid(bool chained) {
 	int k = sidx(track, s.dir), set = set_of(s.dir), m = mid_idx(track, s.dir, *sk, chained);
 	step_track(s.dir);
 	lastSet = set;
-	lastTail = &sk->tail[set][k];
+	lastTail = &pk->tail[set][k];
 	lastM = m;
 	if (ring.live() && (ringFade < 0)) ringFade = RING_CUT;	// a mid cuts the ring short
 	ringThen = nullptr;
@@ -606,7 +578,7 @@ void HeadLayer::take_mid(bool chained) {
 	if (midSeeks) midSeeks->push_back(sk);
 	assert((m >= 0) && (m < sk->seekTracks));
 	// a step after its own head: its recorded window, with its head and tail the step as recorded
-	start((pk->whole && !chained) ? &sk->win[set][k] : &sk->mid[set][m], 0, MID);
+	start((pk->whole && !chained) ? &pk->win[set][k] : &sk->mid[set][m], 0, MID);
 	stats.played++;
 }
 
