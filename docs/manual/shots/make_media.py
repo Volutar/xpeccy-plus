@@ -132,6 +132,14 @@ RAM:05:1800-1AFF:W:CNT:
 COND:::E:DBG:SP < 0x5B00
 """
 
+# one of each breakpoint mark of the listing, on the same program
+MARKS_XBRK = """brk START exec
+brk :8003 exec off
+brk FILL exec if "HL == 0x4800"
+brk :8009 read write
+brk DONE exec count
+"""
+
 
 def main(out):
     out = Path(out)
@@ -146,6 +154,7 @@ def main(out):
     (out / "timing.bin").write_bytes(TIMING_BIN)
     (out / "timing.lab").write_text(TIMING_LAB, encoding="ascii")
     (out / "timing.xbrk").write_text(TIMING_XBRK, encoding="ascii")
+    (out / "marks.xbrk").write_text(MARKS_XBRK, encoding="ascii")
     (out / "exolon.lab").write_text(EXOLON_LAB, encoding="ascii")
     (out / "exolon.xbrk").write_text(EXOLON_XBRK, encoding="ascii")
     (out / "exolon.pok").write_bytes(EXOLON_POK.encode("ascii"))

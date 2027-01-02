@@ -52,8 +52,10 @@ Some rows are not instructions:
   code apart. **Block separator** in the {icon}`settings` **Options** menu switches these
   rows off.
 
-The row the CPU will run next, at PC, has its own color. Rows with a breakpoint have their
-text in the breakpoint color, and a selected block has its own color too. You set the
+The row the CPU will run next, at PC, has its own color. Rows with a breakpoint have a mark
+before the address and their text in the breakpoint color. Click the place of the mark to set
+or clear a breakpoint (see [Breakpoint marks](debugger-breakpoints.md#breakpoint-marks)). A
+selected block has its own color too. You set the
 colors on the **Debugger** page of **Options**.
 
 The rows show memory as it is paged for the fetch at PC. If PC is at `3D00`-`3DFF` and the

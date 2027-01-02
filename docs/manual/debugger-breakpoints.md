@@ -76,9 +76,10 @@ Its divMMC does not need a **divMMC cell**.
 ```{index} breakpoint; setting
 ```
 
-The quickest way is to press a key on a line of the **Disasm** listing. Each key switches
-its breakpoint on, and the same key pressed again switches it off. The keys are the same in
-both presets:
+The quickest way is to click to the left of an address in the **Disasm** listing, where the
+breakpoint marks are (see [Breakpoint marks](#breakpoint-marks)), or to press a key on a
+line. Each key switches its breakpoint on, and the same key pressed again switches it off.
+The keys are the same in both presets:
 
 | Key | Breakpoint on the line under the cursor |
 |---|---|
@@ -87,9 +88,8 @@ both presets:
 | Ctrl+Space | **Write**, on the memory cell |
 | Alt+Shift+Space | **Read**, on the memory cell |
 
-A line with a breakpoint is drawn in a different color. You can change the keys on the
-**Hotkeys** page of **Options**, where they are listed as **Disasm: Breakpoint**,
-**Disasm: Breakpoint on read**, **Disasm: Breakpoint on write** and
+You can change the keys on the **Hotkeys** page of **Options**, where they are listed as
+**Disasm: Breakpoint**, **Disasm: Breakpoint on read**, **Disasm: Breakpoint on write** and
 **Disasm: Breakpoint on CPU address** (see [Hotkeys page](hotkeys.md)).
 
 The {icon}`stop` **Breakpoints** button over the listing has **Fetch break**, **Read break**
@@ -104,6 +104,35 @@ In the memory dump, the right-click menu has **Fetch break**, **Read break** and
 **Debugger: Stop here** - F4 (Modern), F9 (Classic) - lets the machine run until it gets
 to the line under the cursor, without a breakpoint in the list (see
 [Disasm panel](debugger-code.md)).
+
+### Breakpoint marks
+
+```{index} breakpoint; mark in the listing
+```
+
+![Breakpoint marks in the listing](images/dbg-brk-marks.png)
+
+A line with a breakpoint has a mark before its address, and its text is in the breakpoint
+color. The line at PC keeps its own color.
+
+| Mark | Breakpoint |
+|---|---|
+| disc | **Fetch** |
+| square | **Read** or **Write** |
+| diamond | does not stop the machine: its action is **Counter** or **Screen dump** |
+| hollow | switched off |
+| with a dot inside | has a condition |
+
+If several breakpoints watch the same byte, there is one mark for them all. Hold the mouse
+over it to see each of them, with its address, condition and count.
+
+Click the place of the mark:
+
+- with no mark there, to set a **Fetch** breakpoint on the memory cell;
+- on a hollow mark, to switch its breakpoints on;
+- on any other mark, to delete the breakpoint. A breakpoint on a range, or one with a
+  condition, a log, a span or an action other than **Debugger**, is switched off instead, so a
+  click never loses what you typed in.
 
 ## The Breakpoints panel
 
