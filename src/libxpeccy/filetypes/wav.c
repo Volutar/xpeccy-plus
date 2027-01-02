@@ -20,6 +20,7 @@
 #define WAV_DATA_MAX	0x20000
 #define WAV_EXP_SMP	4			// samples the shortest pulse must get on export
 #define WAV_BUF_SMP	8192			// samples written at a time
+#define WAV_SIZE_MAX	0xffffffffLL		// the most a riff size says
 
 typedef struct {
 	int format;		// 1 = pcm, 3 = float
@@ -277,6 +278,8 @@ int wav_read(Tape* tap, const char* name) {
 	int fsz = ssz * wf.chans;				// bytes per frame
 	long long frames = wf.size / fsz;
 	unsigned char* rbuf = (unsigned char*)malloc(WAV_FRAMES * fsz);
+	const long long most = tape_sigs_max(wf.size);
+	int full = 0;						// more pulses than a tape takes, or no memory for them
 	int pmax = WAV_PULSE_STEP;
 	long long* plen = (long long*)malloc(pmax * sizeof(long long));	// one silence may be too long for an int
 	int pcnt = 0;
@@ -290,7 +293,7 @@ int wav_read(Tape* tap, const char* name) {
 	tap->isData = 1;
 	tape_edge_reset(&det, wf.rate);
 	fseek(file, wf.pos, SEEK_SET);
-	while (frames > 0) {
+	while ((frames > 0) && plen && !full) {
 		want = (frames > WAV_FRAMES) ? WAV_FRAMES : (int)frames;
 		got = fread(rbuf, fsz, want, file);
 		if (got < 1) break;
@@ -306,8 +309,15 @@ int wav_read(Tape* tap, const char* name) {
 			// up per sample: a sample is not a whole number of ticks
 			tick = pos * TAPTPS / wf.rate;
 			if (pcnt >= pmax) {
-				pmax *= 2;
-				plen = (long long*)realloc(plen, pmax * sizeof(long long));
+				long long* more = (long long*)realloc(plen, 2 * (size_t)pmax * sizeof(long long));
+				if (more) {
+					plen = more;
+					pmax *= 2;
+				}
+			}
+			if ((pcnt >= pmax) || (pcnt >= most)) {
+				full = 1;
+				break;
 			}
 			plen[pcnt++] = tick - last;
 			last = tick;
@@ -317,6 +327,10 @@ int wav_read(Tape* tap, const char* name) {
 	// other with gaps far shorter than a pause, so the pulses cannot be cut
 	// into blocks as they come
 	wav_make_tape(tap, plen, pcnt, pos * TAPTPS / wf.rate);
+	if (full || !plen) {
+		tap->full = 1;
+		xlog(XLG_TAPE, XLL_WARN, "wav: too big to hold, read up to %i s", (int)(pos / wf.rate));
+	}
 
 	free(plen);
 	free(rbuf);
@@ -398,11 +412,11 @@ static void wav_fill(wavPattern* wp, int amp, int bits) {
 	}
 }
 
-static void wav_put(FILE* file, wavPattern* wp, int lev, int count) {
+static void wav_put(FILE* file, wavPattern* wp, int lev, long long count) {
 	const unsigned char* pat = wp->pat[lev + 1];
 	int n;
 	while (count > 0) {
-		n = (count > WAV_BUF_SMP) ? WAV_BUF_SMP : count;
+		n = (count > WAV_BUF_SMP) ? WAV_BUF_SMP : (int)count;
 		fwrite(pat, wp->bsz, n, file);
 		count -= n;
 	}
@@ -412,6 +426,44 @@ static void wav_put(FILE* file, wavPattern* wp, int lev, int count) {
 int wav_export_rate(Computer* comp) {
 	if (!comp || !comp->tape || (comp->tape->blkCount < 1)) return wav_rates[0];
 	return wav_pick_rate(comp->tape);
+}
+
+// the whole recording as samples; with no file they are only counted
+static long long wav_samples(FILE* file, wavPattern* wp, Tape* tap, const wavExport* o) {
+	double spt = (double)o->rate / TAPTPS;	// samples in one tape tick
+	long long done = (long long)o->rate * o->lead / 1000;	// samples so far
+	long long n;
+	int i, j;
+	if (file) wav_put(file, wp, 0, done);
+	double acc = (double)done;
+	for (i = 0; i < tap->blkCount; i++) {
+		TapeBlock* blk = &tap->blkData[i];
+		for (j = 0; j < blk->sigCount; j++) {
+			int vol = blk->data[j].vol;
+			int lev = TAP_VOL_LEV(vol) ? 1 : -1;
+			acc += blk->data[j].size * spt;
+			n = (long long)(acc - done + 0.5);
+			if (n < 1) n = 1;		// a pulse shorter than a sample still has to be one
+			done += n;
+			if (!file) continue;
+			if (TAP_VOL_PAUSE(vol)) {
+				// a pause is silence, but it carries the level change that
+				// closes the pulse before it: written as silence alone that
+				// edge would be a move to the middle, which a loader is not
+				// bound to see. It is played out first, then the silence.
+				int edge = o->rate / 1000;
+				if (edge > n) edge = (int)n;
+				wav_put(file, wp, lev, edge);
+				wav_put(file, wp, 0, n - edge);
+			} else {
+				wav_put(file, wp, lev, n);
+			}
+		}
+		acc = (double)done;
+	}
+	n = (long long)o->rate * o->tail / 1000;
+	if (file) wav_put(file, wp, 0, n);
+	return done + n;
 }
 
 int saveWAVopt(Computer* comp, const char* name, wavExport* opt) {
@@ -425,6 +477,12 @@ int saveWAVopt(Computer* comp, const char* name, wavExport* opt) {
 	if (o.lead < 0) o.lead = 0;
 	if (o.tail < 0) o.tail = 0;
 	if (o.rate < 1) o.rate = wav_pick_rate(tap);
+	// counted before anything is written: a small file may make years of tape
+	const long long size = wav_samples(NULL, NULL, tap, &o) * (o.bits / 8);
+	if (size + (long long)sizeof(wavHead) - 8 > WAV_SIZE_MAX) {
+		xlog(XLG_TAPE, XLL_WARN, "wav: %lld s of tape do not fit a wav file", size / (o.rate * (o.bits / 8)));
+		return ERR_CANT_WRITE;
+	}
 	xFileOut out;
 	FILE* file = fout_open(&out, name, 0);
 	if (!file) return ERR_CANT_WRITE;
@@ -441,56 +499,14 @@ int saveWAVopt(Computer* comp, const char* name, wavExport* opt) {
 	hd.blockAlign = o.bits / 8;
 	hd.byteRate = o.rate * hd.blockAlign;
 	memcpy(hd.subchunk2Id, "data", 4);
-	// neither size is known until the samples are written: both are filled
-	// in below
-	hd.chunkSize = 0;
-	hd.subchunk2Size = 0;
+	hd.chunkSize = (unsigned int)(size + sizeof(wavHead) - 8);	// everything after it
+	hd.subchunk2Size = (unsigned int)size;
 	fwrite((char*)&hd, sizeof(wavHead), 1, file);
 
 	int amp = ((o.bits == 8) ? 127 : 32767) * o.level / 100;
 	wavPattern* wp = (wavPattern*)malloc(sizeof(wavPattern));
 	wav_fill(wp, amp, o.bits);
-	double spt = (double)o.rate / TAPTPS;	// samples in one tape tick
-	long long done = 0;			// samples written so far
-	int i, j, n;
-
-	n = (int)((long long)o.rate * o.lead / 1000);
-	wav_put(file, wp, 0, n);
-	done += n;
-	double acc = (double)done;
-	for (i = 0; i < tap->blkCount; i++) {
-		TapeBlock* blk = &tap->blkData[i];
-		for (j = 0; j < blk->sigCount; j++) {
-			int vol = blk->data[j].vol;
-			int lev = TAP_VOL_LEV(vol) ? 1 : -1;
-			acc += blk->data[j].size * spt;
-			n = (int)(acc - done + 0.5);
-			if (n < 1) n = 1;		// a pulse shorter than a sample still has to be one
-			if (TAP_VOL_PAUSE(vol)) {
-				// a pause is silence, but it carries the level change that
-				// closes the pulse before it: written as silence alone that
-				// edge would be a move to the middle, which a loader is not
-				// bound to see. It is played out first, then the silence.
-				int edge = o.rate / 1000;
-				if (edge > n) edge = n;
-				wav_put(file, wp, lev, edge);
-				wav_put(file, wp, 0, n - edge);
-			} else {
-				wav_put(file, wp, lev, n);
-			}
-			done += n;
-		}
-		acc = (double)done;
-	}
-	n = (int)((long long)o.rate * o.tail / 1000);
-	wav_put(file, wp, 0, n);
-	done += n;
-
-	long long sz = done * hd.blockAlign;
-	fseek(file, 4, SEEK_SET);			// riff size: everything after it
-	fputi((int)(sz + sizeof(wavHead) - 8), file);
-	fseek(file, sizeof(wavHead) - 4, SEEK_SET);	// data size
-	fputi((int)sz, file);
+	wav_samples(file, wp, tap, &o);
 	free(wp);
 	return fout_close(&out);
 }
