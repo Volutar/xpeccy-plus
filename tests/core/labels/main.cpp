@@ -86,6 +86,13 @@ static void parser_checks() {
 	check("text: what is not a data record", parsed("code :8000 2*4").type == DT_REC_BAD
 		&& parsed("db 9000 8").type == DT_REC_BAD && parsed("db :9000 0").type == DT_REC_BAD
 		&& parsed("db :9000-9010 8").type == DT_REC_BAD);
+	r = parsed("num BASIC48:0347");
+	dtRecord adr = parsed("ADR BASIC48:0C10 later fields");
+	check("text: num and adr records", r.type == DT_REC_OPER && r.view == DBG_VIEW_WORD && r.at.kind == DT_PLACE_ROM
+		&& r.at.ofs == 0x347 && adr.type == DT_REC_OPER && adr.view == DBG_VIEW_ADDR && adr.at.ofs == 0xc10);
+	check("text: num and adr are only at a place in a ROM", parsed("num :8000").type == DT_REC_BAD
+		&& parsed("num BASIC48:0040-0050").type == DT_REC_BAD && parsed("adr START").type == DT_REC_BAD
+		&& parsed("adr").type == DT_REC_BAD);
 	r = parsed("comment :8003 two\\nlines \\\\ and ; too");
 	check("text: a comment's lines", r.type == DT_REC_COMMENT && r.text == "two\nlines \\ and ; too"
 		&& dt_escape(r.text) == "two\\nlines \\\\ and ; too");
@@ -245,9 +252,10 @@ int main(int argc, char** argv) {
 		QCryptographicHash::Md5).toHex();
 	QDir(temp.path()).mkdir("rom-labels");
 	installDir = temp.path();
+	// "struct" in the first list: a keyword this version does not know, skipped
 	const char* lists[][2] = {
 		{"a.labels", "; a list\nrom LA %1\nLA:0010 SYSA.ENTRY\nLA:0020 SYSA.ONLYA\ndb LA:3D00 8\ndm LA:0100 4\n"
-			"db LA:3D10 3*2\nlater LA:0060 1\nnum LA:0040\nadr LA:0050\n"},
+			"db LA:3D10 3*2\nstruct LA:0060 1\nnum LA:0040\nadr LA:0050\n"},
 		{"b.labels", "rom LB %1 skip LB:0200 LB:3E00 LB:0070\nLB:0018 SYSB.ENTRY\ndw LB:0200 1\ndw LB:0300 1\ndb LB:3E00 2\n"
 			"num LB:0070\nadr LB:0078\n"},
 		{"b2.labels", "rom LB2 %1\nLB2:0020 SYSA.ONLYA\n"},
@@ -302,10 +310,6 @@ int main(int argc, char** argv) {
 	check("...nor once the ROM is another", plain(0x40) == byRule && plain(0x50) == byRule);
 	comp->mem->romData[0] ^= 0xff;
 	labels_rom_scan(comp);
-	dtRecord oper;
-	check("...only at a place in a ROM", dt_parse_line("ADR LA:0050 later fields", &oper) && (oper.type == DT_REC_OPER)
-		&& (oper.view == DBG_VIEW_ADDR) && !dt_parse_line("num :8000", &oper) && !dt_parse_line("num LA:0040-0050", &oper)
-		&& !dt_parse_line("adr START", &oper) && !dt_parse_line("adr", &oper));
 	check("a name two lists of a bank share is one cell", labels_rom_cells("SYSA.ONLYA").size() == 1);
 	// ONLYA is SYSA's in bank 0 and SYSD's in bank 1: the one paged in
 	xExpr paged = xexpr_compile("ONLYA");

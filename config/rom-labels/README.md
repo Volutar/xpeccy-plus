@@ -27,8 +27,9 @@ The Debugger's text format, described in `docs/debugger-format.md` of the source
 uses these lines of it:
 
 ```
-rom BASIC48 <MD5> [skip X...]       a 16K bank the list fits; X: a name, or where data it has
-                                    not, or a num or adr, starts (an offset, or a range)
+rom BASIC48 <MD5> [skip X...]       a 16K bank the list fits. skip: what that bank has not.
+                                    X is a name, or the offset (or a range of offsets)
+                                    where a data, num or adr record starts
 BASIC48:0556 BASIC48.LD_BYTES       a name: the ROM's name and the offset in it, the full name
 db BASIC48:3D00 768                 data: db, dw, da (words that are addresses), dm (text),
 dc BASIC48:0095 368                 dc (text whose strings end with bit 7); the length in
@@ -44,13 +45,16 @@ source gives each statement of data a line of its own (Richard Dymond's and Paul
 `DEFB`, `DEFW`, `DEFM` lines), the list's data is cut into those statements, so the Debugger
 shows a table row by row as the disassembly does; a string ending with bit 7 stays one `dc`.
 
-`da` is for the address of a place in the same ROM or in RAM. A number is `dw`, and so is an
-address in another ROM (the word after `RST #28`), which has nothing to do with the name this ROM
-has there. `num` and `adr` are the exceptions to the Debugger's own rule for `LD rr,nn`, by which a
-ROM name is shown for a value from #0100 up. What a word is comes from the list's source: Richard
-Dymond marks the numbers in his, Paul Farrow writes an address of the ROM as `L0048` and a number
-as `$0048`. Klive IDE's and Marcos Cruz's files have no such mark, so there it comes from Klive's
-comments and from the code.
+A word of data is `da` if it is an address in the same ROM or in RAM. Any other word is `dw`. That
+includes an address in another ROM, such as the word after `RST #28`: this ROM's name for that
+address would be wrong.
+
+For the word in `LD rr,nn` the Debugger has a rule: a value from #0100 up shows the ROM's name, a
+lower one stays a number. `num` and `adr` mark the instructions where the rule is wrong.
+
+The list's source says what a word is. Richard Dymond marks the numbers. Paul Farrow writes an
+address as `L0048` and a number as `$0048`. Klive IDE's and Marcos Cruz's files do not mark it, so
+for their lists it comes from Klive's comments and from the code.
 
 ## 48K BASIC - Richard Dymond, CC BY-SA 3.0
 
@@ -66,8 +70,8 @@ itself stays under the MIT license. Changed for Xpeccy+ on 2026-11-10: `val` ren
 `val_fn`, since `VAL` is one of the pseudo-variables of the Debugger's expressions; data
 ranges from his `DEFB`, `DEFS` (both shown as bytes), `DEFM` (text) and `DEFW` (addresses)
 lines; the system variables left out (`sysvars-basic48.labels` has them, from the manual).
-Changed on 2027-01-02: the words he marks as numbers are numbers, and the `num` and `adr` records
-are added.
+Changed on 2027-01-02: the words he marks as numbers are `dw`, and `num` and `adr` records are
+added.
 
 ## 128K, +2A/+3 - Klive IDE, MIT
 
@@ -105,7 +109,9 @@ SOFTWARE.
 ```
 
 Added for Xpeccy+: the bytes after `RST #28` (an address in the other ROM) and after a call of
-the error routine (a report code) marked as data, where the ROM's own code reads them.
+the error routine (a report code) marked as data, where the ROM's own code reads them. Changed on
+2027-01-02 in the +2A/+3 lists of ROM 0, 1 and 2: numbers and addresses in another ROM are `dw`,
+tables of addresses are `da`, and `num` and `adr` records are added.
 
 ## 128K and +2 - Paul Farrow, by his permission
 
@@ -119,11 +125,12 @@ Tunes and Paul Farrow. In `basic48-sp128-1.labels`, the names and data ranges of
 Disassembly" (13 December 2011) by Geoff Wearmouth and Paul Farrow. Used with his permission:
 "Sure, feel free. If it helps the debugger in your emulator then great!" (e-mail of
 2026-11-13). His comments are not taken. Changed for Xpeccy+ on 2026-11-13: data ranges from
-his `DEFB`, `DEFS` (bytes), `DEFW` (addresses) and `DEFM` (text) lines, a message's last
+his `DEFB`, `DEFS` (bytes), `DEFW` (words) and `DEFM` (text) lines, a message's last
 character (`'x'+$80`) and the (c) sign before one as part of its text; a hyphen in a ROM 1 name
 written as an underscore. A name of the 128K goes to the line of his +2 disassembly that
 matches the line of his 128K one it is on, or, for the few that match no line, where the +2
-has the same bytes.
+has the same bytes. Changed on 2027-01-02 in the two ROM 0 lists: the words he writes as numbers,
+and the addresses in ROM 1, are `dw`, and `num` and `adr` records are added.
 
 ## +3DOS jump table - Xpeccy+
 

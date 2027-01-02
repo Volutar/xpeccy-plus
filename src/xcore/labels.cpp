@@ -63,12 +63,6 @@ struct romLabData {
 	int step;		// bytes a statement takes, 0: one statement for all of it
 };
 
-// an instruction whose word the Debugger's rule for ROM names would take wrong
-struct romLabOper {
-	int start;
-	unsigned char view;	// DBG_VIEW_WORD: a number, DBG_VIEW_ADDR: an address
-};
-
 // what a bank of a ROM's variant has not: names, and data or instructions starting in ranges
 struct romSkip {
 	QSet<QString> names;
@@ -93,7 +87,7 @@ struct romLabList {
 	QString mem;					// its rom name, BASIC48 of BASIC48:0556
 	QList<romLab> labs;
 	QList<romLabData> data;
-	QList<romLabOper> opers;
+	QHash<int, bool> nums;				// offset of an instruction -> its word is a number (num) or not (adr)
 	QSet<QString> spaces;				// the namespaces of its names
 	QHash<QByteArray, romSkip> banks;		// MD5 (hex) of a bank -> what it has not
 };
@@ -124,7 +118,7 @@ static QHash<int, QString> romByAbs;		// ROM cell -> full name, for the machine 
 static QMap<QString, QList<int> > romByName;	// full name -> its cells, lowest first
 static QHash<QString, QStringList> romShort;	// short name -> the full names it may stand for
 static QByteArray romView;			// ROM cell -> the data mark a list gives it
-static QHash<int, unsigned char> romOpers;	// ROM cell of an instruction -> what its word is
+static QHash<int, bool> romNums;		// ROM cell of an instruction -> its word is a number, by num/adr
 static QHash<int, sysVar> sysByAbs;		// RAM cell -> system variable
 static QMap<QString, xAdr> sysByName;		// full name -> its cell
 static QHash<QString, QStringList> sysShort;
@@ -209,12 +203,10 @@ static void rom_list_file(const QString& path, romListSet& into) {
 					skipped++;
 				}
 				break;
-			case DT_REC_OPER: {
-				romLabOper op = {rec.at.ofs, (unsigned char)rec.view};
-				if (op.start < MEM_16K) list_of(rec.at.name).opers.append(op);
+			case DT_REC_OPER:
+				if (rec.at.ofs < MEM_16K) list_of(rec.at.name).nums[rec.at.ofs] = (rec.view == DBG_VIEW_WORD);
 				else skipped++;
 				break;
-			}
 			default:
 				skipped++;
 				break;
@@ -297,7 +289,7 @@ void labels_rom_scan(Computer* comp) {
 	romByAbs.clear();
 	romByName.clear();
 	romShort.clear();
-	romOpers.clear();
+	romNums.clear();
 	sysByAbs.clear();
 	sysByName.clear();
 	sysShort.clear();
@@ -326,8 +318,8 @@ void labels_rom_scan(Computer* comp) {
 					cell[ofs] = (char)(dat.view | (first ? DBG_STMT : 0));
 				}
 			}
-			foreach(const romLabOper& op, lst.opers)
-				if (!it->has_data(op.start)) romOpers[b * MEM_16K + op.start] = op.view;
+			for (QHash<int, bool>::const_iterator num = lst.nums.constBegin(); num != lst.nums.constEnd(); ++num)
+				if (!it->has_data(num.key())) romNums[b * MEM_16K + num.key()] = num.value();
 		}
 	}
 	// the system variables of the systems in the machine: cells of their bank, as
@@ -361,7 +353,6 @@ void labels_rom_check(Computer* comp) {
 }
 
 static int rom_cpu_adr(int abs);
-static int rom_abs(int abs);
 
 static bool user_has(const QString& nm) {
 	return conf.curlabset && conf.curlabset->list.contains(nm);
@@ -477,16 +468,6 @@ unsigned char labels_rom_view(int abs) {
 	return (abs < romView.size()) ? (unsigned char)romView.at(abs) : DBG_VIEW_CODE;
 }
 
-// Is val, the word the instruction at that cell puts into a pair, a number and not
-// the ROM name at that address? A ROM list tells for its own code; elsewhere one
-// below #0100 is: a count or a zero far more often than an address, LD BC,#0010 is
-// not PRINT_A_1
-bool labels_rom_plain(xAdr at, int val) {
-	unsigned char as = DBG_VIEW_CODE;
-	if ((at.type == MEM_ROM) && conf.dbg.romlabels) as = romOpers.value(rom_abs(at.abs), DBG_VIEW_CODE);
-	return (as == DBG_VIEW_CODE) ? (val < 0x100) : (as == DBG_VIEW_WORD);
-}
-
 // Where the CPU sees ROM cell abs now, -1 if nowhere. A page number past the
 // ROM wraps, as the memory reads it: the Evo pages its 48 BASIC as #3C of 32
 static int rom_cpu_adr(int abs) {
@@ -521,6 +502,16 @@ unsigned long long labels_paging_key() {
 // a ROM cell as the lists name it: wrapped the same way
 static int rom_abs(int abs) {
 	return conf.zx ? (abs & conf.zx->mem->romMask) : abs;
+}
+
+// Is the word this instruction loads a number, not an address? With no num/adr
+// record, one below #0100 is
+bool labels_rom_plain(xAdr at, int val) {
+	if ((at.type == MEM_ROM) && conf.dbg.romlabels) {
+		QHash<int, bool>::const_iterator num = romNums.constFind(rom_abs(at.abs));
+		if (num != romNums.constEnd()) return num.value();
+	}
+	return val < 0x100;
 }
 
 // the cell of a built-in name: a ROM label's, the one paged in now if the name
