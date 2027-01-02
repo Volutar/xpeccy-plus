@@ -163,6 +163,7 @@ void np_local_start(Computer* comp) {
 	emu_lock();
 	np_host_off(comp);
 	np_mach_clear(comp, &npM);
+	x_keys_gone();
 	// the session's clock and seed: this host's, as the host of a session gives them
 	xhost_session_start(comp, xhost_local_secs(), xhost_seed());
 	xm_ghost_set(comp, 1);
@@ -791,6 +792,7 @@ static void npe_start(Computer* comp, int nslots, int local, const char* log, in
 	npE.log = log ? fopen(log, "w") : NULL;
 	np_host_off(comp);
 	np_mach_clear(comp, &npM);
+	x_keys_gone();
 	xhost_session_start(comp, xhost_local_secs(), xhost_seed());
 	npOn.store(1);
 }
@@ -3316,6 +3318,7 @@ void np_sync_end(Computer* comp) {
 	if (npL.state != NPS_OFF) {
 		np_mach_clear(comp, &npM);
 		npe_end();
+		x_keys_gone();
 		npl_reset();
 		pacing_np_scale(1.0);
 	}

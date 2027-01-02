@@ -2445,6 +2445,7 @@ static void mac_switch(const std::string& id, const xMachine* mac) {
 	loadPalette();
 	xm_load_nvram();
 	comp_kbd_release(conf.zx);
+	x_keys_gone();
 	loadKeys();		// a machine with no keyboard puts the joystick on the keys
 	mouseReleaseAll(conf.zx->mouse);
 	comp_power_on(conf.zx);

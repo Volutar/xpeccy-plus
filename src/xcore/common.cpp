@@ -114,6 +114,13 @@ void x_key_hand(Computer* comp, keyEntry* ent, int press, int grab) {
 
 std::atomic<unsigned> xKeysGone(0);
 
+void x_keys_gone() {
+	if (np_active()) return;	// the slot holds them still
+	xKeysGone.fetch_add(1);
+	QMutexLocker lk(&handMx);
+	handKeys.clear();
+}
+
 void x_kbd_release_all(Keyboard* kbd) {
 	emu_lock();
 	xKeysGone.fetch_add(1);
