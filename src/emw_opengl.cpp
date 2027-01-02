@@ -681,6 +681,7 @@ void MainWin::loadShader(bool tell) {
 	shdPresetLoaded = conf.vid.shdPreset;
 	shdSettled = false;
 	shdTell = tell;
+	backTmr.stop();		// the kept picture is the old look's: no light over it till the next frame
 	chain.load(xres_path("shaders", lk.file), look_values(lk));
 	look_set_old(!lk.file.isEmpty() && chain.legacyFile());
 	shaderSay();
