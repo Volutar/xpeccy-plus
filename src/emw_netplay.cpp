@@ -19,17 +19,22 @@
 #include "xgui/netplaywin.h"
 
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QThread>
 #include <QUrl>
 
 #define NP_PAUSE_WAIT_MS	10000	// a request for a pause unanswered this long is turned down
 #define NP_PAUSE_AGAIN_MS	30000	// a guest turned down asks again this much later
 #define NP_OWN_MS		10000	// a guest's own System/Next is read this long at most, then the host is asked
 #define NP_OWN_STUCK_MS		12000	// ...and the host is asked by then even if the read hangs
+#define NP_OWN_EXIT_MS		2000	// the program's end waits this long at most for a look to stop
+
+static std::atomic<int> netOwnWorkers{0};	// looks whose thread still runs, stopped ones too
 
 // a guest's look for the host's card in its own System/Next
 struct netOwnLook {
@@ -547,33 +552,36 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 
 // guest: the host sends the machine again with these parts of its card
 void MainWin::netCardAsk(int peer, uint32_t serial, const std::vector<uint32_t>& want) {
-	xlog(XLG_NET, XLL_WARN, "netplay: %i parts of the host's SD card lacking: asked again", (int)want.size());
+	if (want.empty()) xlog(XLG_NET, XLL_INFO, "netplay: the host's SD card is whole here, asking the host for the machine");
+	else if (netCardWants) xlog(XLG_NET, XLL_WARN, "netplay: %i parts of the host's SD card still lacking: asked again", (int)want.size());
+	else xlog(XLG_NET, XLL_INFO, "netplay: asking the host for %i parts of its SD card", (int)want.size());
 	netCardAsked = true;
 	np_sync_card_want(peer, serial, want);
 }
 
-// false: nothing to look in, looked already, or too little to look for
+// false: looked already, or too little to look for
 bool MainWin::netOwnStart(int peer, uint32_t serial, const npcManifest& m, const std::vector<uint32_t>& want) {
 	if (!netOwn) {
 		if (netOwnLooked || (want.size() < NPC_LIST_MIN)) return false;
 		netOwnLooked = true;
-		const QStringList dirs = sn_system_here();
-		if (dirs.isEmpty()) return false;
 		auto look = std::make_shared<netOwnLook>();
 		look->since = QDateTime::currentMSecsSinceEpoch();
 		netOwn = look;
-		mediaThread([look, dirs, m, want]() {
+		const QString own = sn_own_release();
+		netOwnWorkers++;
+		mediaThread([look, own, m, want]() {
 			std::vector<uint32_t> left = want;
 			auto stop = [look]() {return look->stop || (QDateTime::currentMSecsSinceEpoch() - look->since > NP_OWN_MS);};
-			for (const QString& dir : dirs) {
+			for (const QString& dir : sn_system_here(own)) {
 				if (left.empty() || stop()) break;
-				vFat* vf = vfat_scan_base(dir, m.sectors);
+				vFat* vf = vfat_scan_base(dir, m.sectors, stop);
 				{
 					npcAhead ahead(vf, stop);
 					npc_own_find(m, &left, vf, stop, &look->own);
 				}
 				vfat_free(vf);
 			}
+			netOwnWorkers--;
 		}, [this, look]() {netOwnEnd(look, true);});
 		QTimer::singleShot(NP_OWN_STUCK_MS, this, [this, look]() {netOwnEnd(look, false);});
 	}
@@ -601,6 +609,16 @@ void MainWin::netOwnEnd(const std::shared_ptr<netOwnLook>& look, bool done) {
 void MainWin::netOwnStop() {
 	if (netOwn) netOwn->stop = true;
 	netOwn.reset();
+}
+
+// the window's end: no look goes on past it, or the statics of the scan would end under it. One in a
+// read that hangs is left behind: the read over, it ends at its next ask whether to stop
+void MainWin::netOwnFinish() {
+	netOwnStop();
+	QElapsedTimer t;
+	t.start();
+	while (netOwnWorkers && (t.elapsed() < NP_OWN_EXIT_MS)) QThread::msleep(5);
+	if (netOwnWorkers) xlog(XLG_NET, XLL_WARN, "netplay: a read of this side's System/Next hangs, left behind");
 }
 
 // guest: a part of the host's SD card, or the head before them; the transfer shown as it goes

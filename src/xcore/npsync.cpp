@@ -1085,8 +1085,8 @@ typedef struct {
 	bool cardWant = false;		// host: it asked for parts, answered once its stream is through
 	bool cardAnswer = false;	// host: the next STATE to it answers that
 	int cardWants = -1;		// host: its asks answered in a row (-1: the next answers a list alone, not counted)
-	uint32_t bareSerial = 0;	// host: its last STATE's with the card's list alone, not asked about yet: answered even after a STATE since
-	int bareAt = 0;			// host: ...that STATE's frame end
+	uint32_t bareSerial = 0;	// host: the last list alone it was sent and has not asked about (0 none); a later STATE leaves it
+	int bareAt = 0;			// host: that list's frame end
 } nplPeer;
 
 static struct {
@@ -1707,16 +1707,13 @@ static struct {
 #define NPL_LATER_NS 15000000000LL	// a STATE waits for the card read ahead this long at most (a guest asks after 20 s)
 
 static void npl_ahead_files(const vfHost& host, const std::vector<std::pair<std::string, unsigned>>& files) {
-	std::vector<char> buf(1 << 18);
+	const auto stop = []() {
+		std::lock_guard<std::mutex> lk(npW.mx);
+		return npW.stop;
+	};
 	for (const auto& f : files) {
-		{
-			std::lock_guard<std::mutex> lk(npW.mx);
-			if (npW.stop) return;
-		}
-		FILE* file = host.open ? host.open(host.ctx, f.first.c_str(), "rb") : fopen(f.first.c_str(), "rb");
-		if (!file) continue;
-		while (fread(buf.data(), 1, buf.size(), file) == buf.size()) {}
-		fclose(file);
+		if (stop()) return;
+		npc_file_ahead(host, f.first.c_str(), stop);
 	}
 }
 

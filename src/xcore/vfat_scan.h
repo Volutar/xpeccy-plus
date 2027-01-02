@@ -40,8 +40,8 @@ bool sdc_mount_launch(SDCard*, const QString& base, const QString& sub, const QS
 	std::function<bool(vFat*)> ok = nullptr, bool baseFirst = true);
 bool sdc_launch_in(SDCard*);		// the card in is the one sdc_mount_launch made
 // ...its volume with no program on it, to read from and not to mount: a netplay guest looks in it for
-// parts of the host's (npc_own_find). On any thread
-vFat* vfat_scan_base(const QString& base, unsigned int sectors);
+// parts of the host's (npc_own_find). On any thread; stop: asked as it goes, true ends it with NULL
+vFat* vfat_scan_base(const QString& base, unsigned int sectors, const std::function<bool()>& stop);
 QString vfat_real_dir(const QString&);	// where a folder really is, junctions followed, to compare
 
 void ide_mount(IDE*, int, const QString&);	// same for one IDE device (IDE_MASTER / IDE_SLAVE)

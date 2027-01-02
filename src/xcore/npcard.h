@@ -27,6 +27,7 @@ struct npwGet;
 #define NPC_WANT_MAX	3			// a guest's asks for parts in a row before it gives up
 #define NPC_LIST_MAX	32			// ...and STATEs in a row that lacked parts and answered no ask
 #define NPC_LIST_MIN	8			// parts worth a list first in the session, and a look in the guest's own System/Next
+#define NPC_OWN_MISSES	8			// parts in a row not the host's that end that look
 
 struct npcHash {
 	uint8_t b[16];
@@ -131,13 +132,14 @@ struct npcOwn {
 	npcOwn& operator=(const npcOwn&) = delete;
 };
 // the parts of m in want that vf reads as, out of want once found; on any thread, vf the caller's
-// alone. stop: asked as it reads, true ends it. Read no further than the first part when m is of
-// another size or its first part (the partition table) is another: a card made elsewhere; nor
-// past NPC_OWN_MISSES parts running that are not m's: another release, an older layout, or the
+// alone. stop: asked as it reads, true ends it. Nothing is read when m is of another size, and no more
+// than the first part (the partition table) when m's is another: a card made elsewhere. The look ends
+// after NPC_OWN_MISSES parts in a row that are not m's: another release, an older layout, or the
 // program's own files
-#define NPC_OWN_MISSES	8
 void npc_own_find(const npcManifest& m, std::vector<uint32_t>* want, vFat* vf, const std::function<bool()>& stop, npcOwn* own);
-// Beside it, while it lives: vf's files read through by threads of its own, so that the find has them
+// a file read through and thrown away, to have it in the system's cache; stop: asked as it reads
+void npc_file_ahead(const vfHost& host, const char* path, const std::function<bool()>& stop);
+// Beside the find, while it lives: vf's files read through by threads of its own, so that the find has them
 // from the system's cache - the first open of thousands of files, each scanned for viruses, takes seconds
 struct npcAhead {
 	npcAhead(vFat* vf, const std::function<bool()>& stop);		// stop: asked on those threads too

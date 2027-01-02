@@ -259,9 +259,8 @@ QString sn_system_dir(QString* err, const std::string& mac) {
 	return QString();
 }
 
-QStringList sn_system_here(const std::string& mac) {
+QStringList sn_system_here(const QString& own) {
 	QStringList res;
-	const QString own = sn_own_release(mac);
 	foreach(QFileInfo inf, QDir(sn_system_root()).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot)) {
 		const QString dir = sn_system_root() + "/" + inf.fileName();
 		if (!sn_system_ready(dir)) continue;

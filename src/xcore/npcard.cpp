@@ -426,6 +426,13 @@ static bool npc_guest_fail() {
 	return false;
 }
 
+// a part checked, for the next npc_guest_make: buf is npcIn's from here on
+static void npc_keep(uint32_t part, const npcHash& h, uint8_t* buf) {
+	auto k = npcIn.kept.find(part);
+	if (k != npcIn.kept.end()) free(k->second.second);
+	npcIn.kept[part] = {h, buf};
+}
+
 size_t npc_guest_kept() {
 	return npcIn.kept.size();
 }
@@ -582,9 +589,7 @@ bool npc_guest_make(uint32_t serial, const npcManifest& m, SDCard* sdc, sdcMem**
 			if (from[i] != CAME) continue;
 			npc_guest_cache(m, i);
 			auto it = npcIn.parts.find(m.parts[i].first);
-			auto k = npcIn.kept.find(m.parts[i].first);
-			if (k != npcIn.kept.end()) free(k->second.second);
-			npcIn.kept[m.parts[i].first] = {m.parts[i].second, it->second.first};
+			npc_keep(m.parts[i].first, m.parts[i].second, it->second.first);
 			npcIn.parts.erase(it);
 		}
 		return false;
@@ -672,6 +677,14 @@ void npc_own_find(const npcManifest& m, std::vector<uint32_t>* want, vFat* vf, c
 	want->swap(left);
 }
 
+void npc_file_ahead(const vfHost& host, const char* path, const std::function<bool()>& stop) {
+	FILE* file = host.open ? host.open(host.ctx, path, "rb") : fopen(path, "rb");
+	if (!file) return;
+	std::vector<char> buf(1 << 18);
+	while (!stop() && (fread(buf.data(), 1, buf.size(), file) == buf.size())) {}
+	fclose(file);
+}
+
 struct npcAhead::work {
 	vfHost host{};
 	std::function<bool()> stop;
@@ -683,14 +696,8 @@ struct npcAhead::work {
 };
 
 void npcAhead::work::run() {
-	std::vector<char> buf(1 << 18);
-	for (size_t i = next++; i < files.size(); i = next++) {
-		if (end || stop()) return;
-		FILE* file = host.open ? host.open(host.ctx, files[i].c_str(), "rb") : fopen(files[i].c_str(), "rb");
-		if (!file) continue;
-		while ((fread(buf.data(), 1, buf.size(), file) == buf.size()) && !end && !stop()) {}
-		fclose(file);
-	}
+	const auto over = [this]() {return end || stop();};
+	for (size_t i = next++; (i < files.size()) && !over(); i = next++) npc_file_ahead(host, files[i].c_str(), over);
 }
 
 #define NPC_AHEAD_THREADS	4
@@ -720,9 +727,7 @@ int npc_own_put(const npcManifest& m, std::vector<uint32_t>* want, npcOwn* own) 
 		const auto w = std::find(want->begin(), want->end(), p.part);
 		if ((w == want->end()) || (f == in.end()) || (f->second != p.h)) continue;
 		want->erase(w);
-		auto k = npcIn.kept.find(p.part);
-		if (k != npcIn.kept.end()) free(k->second.second);
-		npcIn.kept[p.part] = {p.h, p.buf};
+		npc_keep(p.part, p.h, p.buf);
 		p.buf = nullptr;
 		n++;
 	}
@@ -1035,9 +1040,7 @@ int npc_cache_fill(const npcManifest& m, const std::vector<uint32_t>& want) {
 	for (job& j : jobs) {
 		if (j.bad) npc_remove(j.path);
 		if (!j.buf) continue;
-		auto k = npcIn.kept.find(j.part);
-		if (k != npcIn.kept.end()) free(k->second.second);
-		npcIn.kept[j.part] = {j.h, j.buf};
+		npc_keep(j.part, j.h, j.buf);
 		npc_touch(j.path);		// used: the last to go
 		found++;
 	}

@@ -40,6 +40,7 @@
 #define VFS_ROOM	(256u * 2048)	// a folder taking writes has this much free room at least, in sectors
 #define VFS_SLOW_NS	1000000000LL	// a read this long is said while it goes on (vfat_scan_notify)
 #define VFS_SLOW_EVERY	1024		// entries between looks at the clock
+#define VFS_STOP_EVERY	64		// ...and between asks whether to stop
 
 static void (*vfsSlow)(const QString&, bool) = NULL;
 
@@ -202,6 +203,8 @@ struct vfsDrop {
 	bool told = false;		// ...and it has been said to take long
 	bool quiet = false;		// nothing said on the screen
 	unsigned looked = 0;		// entries seen, taken or not
+	std::function<bool()> stop;	// true ends the scan, with no volume
+	bool stopped() const {return stop && stop();}
 };
 
 // a read past VFS_SLOW_NS is said once; a folder that took that long last time, at once
@@ -395,13 +398,16 @@ static void vfat_scan_tree(vFat* vf, const QString& root, const QString& sub, co
 		vfs_slow_check(root, drop);		// one folder of thousands is a long listing of its own
 		const QDir dir(cur.path);
 		const QList<vfatEntry> list = vfat_list(cur.path, cur.ways);
+		if (drop.stopped()) return;
 		for (vfatEntry ent : list) {
+			if (!(drop.looked % VFS_STOP_EVERY) && drop.stopped()) return;
 			if (!(++drop.looked % VFS_SLOW_EVERY)) vfs_slow_check(root, drop);
 			if (vf->nodes >= VFS_MAXNODES) {
 				drop.count = true;
 				return;
 			}
-			// hidden anywhere but on Windows: left out there too, the card is the same on every host
+			// hidden anywhere but on Windows: left out there too, the card is the same on every host.
+			// Ours below have a dot too: none is put back in System/Next
 			if (vf->baseFirst && (cur.ways == &rootWays) && ent.name.startsWith('.')) continue;
 			if (ent.name.startsWith(VF_TMPMARK)) {		// left by an interrupted sync
 				// ours are where the volume writes: its root, or its home - none on a program's card
@@ -445,9 +451,10 @@ static void vfat_scan_tree(vFat* vf, const QString& root, const QString& sub, co
 // only that file of it if only is given (none if it is empty); sectors: the volume's size,
 // 0 for what it holds plus room to write in when writable. build false: the tree alone, and
 // *cut says whether the entries' limit cut it short; home: sub, whole, is the volume's home;
-// baseFirst: as vFat.baseFirst; quiet: the log alone is told
+// baseFirst: as vFat.baseFirst; quiet: the log alone is told; stop: true ends it, NULL then
 static vFat* vfat_scan_in(const QString& path, bool writable, const QString& sub, const QString& subName, const QString* only, unsigned int sectors,
-		bool build = true, bool* cut = NULL, bool home = false, bool baseFirst = false, bool quiet = false) {
+		bool build = true, bool* cut = NULL, bool home = false, bool baseFirst = false, bool quiet = false,
+		const std::function<bool()>& stop = nullptr) {
 	QFileInfo inf(path);
 	if (!inf.isDir() || !inf.isReadable()) return NULL;
 	vFat* vf = vfat_create();
@@ -459,6 +466,7 @@ static vFat* vfat_scan_in(const QString& path, bool writable, const QString& sub
 	vfsDrop drop;
 	drop.start = paceClockNs();
 	drop.quiet = quiet;
+	drop.stop = stop;
 	{
 		QMutexLocker lock(&vfsSlowLock);
 		drop.slow = vfsSlowRoots.contains(path);
@@ -466,6 +474,10 @@ static vFat* vfat_scan_in(const QString& path, bool writable, const QString& sub
 	vfat_add(vf, -1, "", 0, mtime, 1);		// root
 	PathWays rootWays(path, [path]() {return vfs_shares(path);}, true), subWays(sub, [sub]() {return vfs_shares(sub);}, true);
 	vfat_scan_tree(vf, path, sub, subName, only, writable, build, home, drop, rootWays, subWays);
+	if (drop.stopped()) {		// at the program's end too: nothing static is touched from here
+		vfat_free(vf);
+		return NULL;
+	}
 	vfs_shares_keep(path, rootWays);
 	vfs_shares_keep(sub, subWays);
 	{
@@ -528,8 +540,8 @@ static vFat* vfat_scan_launch(const QString& base, const QString& sub, const QSt
 	return vf;
 }
 
-vFat* vfat_scan_base(const QString& base, unsigned int sectors) {
-	return vfat_scan_in(base, true, QString(), QString(), NULL, sectors, true, NULL, true, true, true);
+vFat* vfat_scan_base(const QString& base, unsigned int sectors, const std::function<bool()>& stop) {
+	return vfat_scan_in(base, true, QString(), QString(), NULL, sectors, true, NULL, false, true, true, stop);
 }
 
 // the card sdc_mount_launch put in last, to read again as it was made

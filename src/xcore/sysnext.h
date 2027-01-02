@@ -67,9 +67,10 @@ bool sn_card_ok(const QString& path);
 // <config>/next-system/ from its archive and checked, once; else sysnext/ beside the program.
 // Empty, with *err saying why, when there is nothing to start from. mac: as sn_own_release()
 QString sn_system_dir(QString* err, const std::string& mac = std::string());
-// every System/Next folder such programs could start from that is here already, --next-system's and
-// the releases unpacked and checked, mac's own first; nothing is unpacked
-QStringList sn_system_here(const std::string& mac = std::string());
+// the System/Next folders here already: --next-system's, then the releases unpacked and checked, own
+// (sn_own_release) before the others. Nothing is unpacked, and sysnext/ beside the program is not
+// looked in. On any thread: a folder on a share that is off takes long
+QStringList sn_system_here(const QString& own);
 // a folder sn_system_dir() gives or gave: a snapshot's card record names one. beside: sysnext/
 // beside the program counts too, which in a user's install is their own card
 bool sn_system_is(const QString& path, bool beside = true);
