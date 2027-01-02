@@ -148,7 +148,7 @@ class xPadRow {
 		QList<xJoyMapEntry> key;	// the host keys
 		bool padDef = true;		// a joystick row on its default pad inputs
 		bool keyDef = true;		// ...and keys
-		bool rapid = false;		// turbo: repeats while held, at the player's rate (turbo is a macro in fdc.h)
+		bool rapid = false;		// turbo: repeats while held, at the player's rate
 };
 
 enum {
