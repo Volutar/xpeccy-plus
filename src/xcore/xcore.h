@@ -384,6 +384,12 @@ void brk_find_all(int t, int adr, int kind, std::vector<xBrkPoint*>& out);
 // the list's points over a memory cell (MEM_*, abs) and a cpu address (-1: none), those
 // off too; pointers into the list, good until it changes
 void brk_list_at(Computer*, int memType, int abs, int cadr, std::vector<xBrkPoint*>& out);
+bool brk_ext_at(Computer*, int memType, int abs, int cadr);	// is a point of DeZog's there
+// a click on a listing's mark, for the list's points there (false: none): all off - on
+// again; else the plain ones are deleted and the rest turned off
+bool brk_click(Computer*, int memType, int abs, int cadr);
+// a Fetch point of one byte, on: a point of that place left without a kind is used again
+void brk_set_fetch(int type, int flag, int adr);
 void brk_set_cond(xBrkPoint*, const char*);
 int brk_cond_true(xBrkPoint*, Computer*);
 int brk_check_cond(Computer*);

@@ -286,11 +286,16 @@ static int dasm_access(Computer* comp, int adr) {
 	return dasm_is_pc(comp, adr) ? MEM_VIEW_FETCH : MEM_VIEW_PC;
 }
 
+// the cpu address a row stands for, -1 in a view of one memory
+static int dasm_cadr(int adr) {
+	return (mode == XVIEW_CPU) ? adr : -1;
+}
+
 // the list's points on a row's first byte, those off too
 static std::vector<xBrkPoint*> dasm_points(Computer* comp, int adr) {
 	std::vector<xBrkPoint*> res;
 	xAdr xadr = dasm_xadr(comp, adr, dasm_access(comp, adr));
-	brk_list_at(comp, xadr.type, xadr.abs, (mode == XVIEW_CPU) ? adr : -1, res);
+	brk_list_at(comp, xadr.type, xadr.abs, dasm_cadr(adr), res);
 	return res;
 }
 
@@ -1233,6 +1238,11 @@ static void brk_mark_paint(QPainter* pnt, const QRect& cell, int mark) {
 	pnt->restore();
 }
 
+// what a mark's place leaves of the cell
+static void brk_mark_cut(QRect& cell, int mark) {
+	if (mark & BRK_MARK_ROOM) cell.setLeft(cell.left() + BRK_MARK_WIDTH);
+}
+
 void xDasmLabel::paint(QPainter* pnt, const QStyleOptionViewItem& option, const QModelIndex& idx) const {
 	QStyleOptionViewItem opt = option;
 	int mark = idx.data(X_MarkRole).toInt();
@@ -1241,8 +1251,8 @@ void xDasmLabel::paint(QPainter* pnt, const QStyleOptionViewItem& option, const 
 		if (bg.isValid())
 			pnt->fillRect(QRect(opt.rect.topLeft(), QSize(BRK_MARK_WIDTH, opt.rect.height())), qvariant_cast<QBrush>(bg));
 		if (mark & BRK_MARK_ANY) brk_mark_paint(pnt, opt.rect, mark);
-		opt.rect.setLeft(opt.rect.left() + BRK_MARK_WIDTH);
 	}
+	brk_mark_cut(opt.rect, mark);
 	pre = idx.data(X_PrefixRole).toInt();
 	bgr = row_ground(opt, idx);
 	xItemDelegate::paint(pnt, opt, idx);
@@ -1252,7 +1262,7 @@ void xDasmLabel::paint(QPainter* pnt, const QStyleOptionViewItem& option, const 
 // the field over the address, the mark left in sight
 void xDasmLabel::updateEditorGeometry(QWidget* wid, const QStyleOptionViewItem& option, const QModelIndex& idx) const {
 	QStyleOptionViewItem opt = option;
-	if (idx.data(X_MarkRole).toInt() & BRK_MARK_ROOM) opt.rect.setLeft(opt.rect.left() + BRK_MARK_WIDTH);
+	brk_mark_cut(opt.rect, idx.data(X_MarkRole).toInt());
 	xItemDelegate::updateEditorGeometry(wid, opt, idx);
 }
 
@@ -1832,43 +1842,20 @@ int xDisasmTable::markRow(const QPoint& pos) {
 	return (getData(row, 0, X_MarkRole).toInt() & BRK_MARK_ROOM) ? row : -1;
 }
 
-// one byte, and nothing in it a click could lose
-static bool brk_is_plain(const xBrkPoint* brk) {
-	return (brk->adr == brk->eadr) && brk->cond.empty() && !brk->log && brk->logx.empty()
-		&& (brk->span == BRK_SPAN_NONE) && (brk->action == BRK_ACT_DBG);
-}
-
-// A click on the place: nothing there - a Fetch point on the cell, or on the CPU address
-// where no memory is; points, all off - on again; else the plain ones are deleted and the
-// rest turned off
+// A click on the place: the points there as brk_click() has it; none - a Fetch point on
+// the cell, or on the CPU address where no memory is
 void xDisasmTable::toggleMark(int row) {
 	Computer* comp = conf.zx;
 	int adr = model->dasm[row].adr;
 	{
 		EmuLock lock;
-		std::vector<xBrkPoint*> points = dasm_points(comp, adr);
-		if (points.empty()) {
-			int type = dasm_xadr(comp, adr, dasm_access(comp, adr)).type;
-			bool cell = (type == MEM_RAM) || (type == MEM_ROM) || ((type == MEM_DIV) && comp->div)
-				|| ((type == MEM_SLOT) && comp->slot->brkMap);
-			int area = cell ? dasm_brk_cell(comp, &adr, dasm_access(comp, adr)) : 0;
-			brkXor(cell ? BRK_MEMCELL : BRK_CPUADR, area | MEM_BRK_FETCH, adr, -1, 1);
-		} else {
-			bool on = false;
-			for (xBrkPoint* brk : points)
-				if (!brk->off) on = true;
-			std::vector<xBrkPoint> gone;
-			for (xBrkPoint* brk : points) {
-				if (!on) {
-					brk->off = 0;
-				} else if (!brk->off && brk_is_plain(brk)) {
-					gone.push_back(*brk);
-				} else {
-					brk->off = 1;
-				}
-			}
-			for (const xBrkPoint& brk : gone) brkDelete(brk);
-			brkInstallAll();
+		int access = dasm_access(comp, adr);
+		xAdr xadr = dasm_xadr(comp, adr, access);
+		if (!brk_click(comp, xadr.type, xadr.abs, dasm_cadr(adr))) {
+			bool cell = (xadr.type == MEM_RAM) || (xadr.type == MEM_ROM) || ((xadr.type == MEM_DIV) && comp->div)
+				|| ((xadr.type == MEM_SLOT) && comp->slot->brkMap);
+			int area = cell ? dasm_brk_cell(comp, &adr, access) : 0;
+			brk_set_fetch(cell ? BRK_MEMCELL : BRK_CPUADR, area, adr);
 		}
 	}
 	updContent();
@@ -1885,20 +1872,19 @@ void xDisasmTable::closeEditor(QWidget* wid, QAbstractItemDelegate::EndEditHint 
 
 // a quick second click is a click too, not the address's editor
 void xDisasmTable::mouseDoubleClickEvent(QMouseEvent* ev) {
-	int row = (ev->button() == Qt::LeftButton) ? markRow(ev->pos()) : -1;
-	if (row < 0) {
+	if ((ev->button() == Qt::LeftButton) && (markRow(ev->pos()) >= 0)) {
+		mousePressEvent(ev);
+	} else {
 		QTableView::mouseDoubleClickEvent(ev);
-		return;
 	}
-	marking = true;
-	toggleMark(row);
 }
 
 // selected as in the DUMP
 void xDisasmTable::mousePressEvent(QMouseEvent* ev) {
-	if ((ev->button() == Qt::LeftButton) && (ev->modifiers() == Qt::NoModifier) && (markRow(ev->pos()) >= 0)) {
+	int mark = ((ev->button() == Qt::LeftButton) && (ev->modifiers() == Qt::NoModifier)) ? markRow(ev->pos()) : -1;
+	if (mark >= 0) {
 		marking = true;
-		if (!edited) toggleMark(markRow(ev->pos()));
+		if (!edited) toggleMark(mark);
 		return;
 	}
 	int row = rowAt(ev->pos().y());
@@ -1990,12 +1976,13 @@ QString xDisasmTable::markTip(int row) {
 	const int most = 8;
 	EmuLock lock;
 	QStringList lst;
-	std::vector<xBrkPoint*> points = dasm_points(conf.zx, model->dasm[row].adr);
+	int adr = model->dasm[row].adr;
+	std::vector<xBrkPoint*> points = dasm_points(conf.zx, adr);
 	for (int i = 0; (i < (int)points.size()) && (i < most); i++) lst << brk_tip(*points[i]);
 	if ((int)points.size() > most) lst << QString("%0 more").arg((int)points.size() - most);
-	if (lst.isEmpty() && (model->dasm[row].mark & BRK_MARK_ANY)) lst << "Set by DeZog";
-	if (lst.isEmpty()) return QString();
-	return QString("<p style='white-space:pre'>%0</p>").arg(lst.join("\n").toHtmlEscaped());
+	xAdr xadr = dasm_xadr(conf.zx, adr, dasm_access(conf.zx, adr));
+	if (brk_ext_at(conf.zx, xadr.type, xadr.abs, dasm_cadr(adr))) lst << "Set by DeZog";
+	return plainTip(lst.join("\n"));
 }
 
 void xDisasmTable::mouseMoveEvent(QMouseEvent* ev) {

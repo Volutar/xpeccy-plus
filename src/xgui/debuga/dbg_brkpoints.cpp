@@ -84,10 +84,10 @@ QString brk_tip(const xBrkPoint& brk) {
 	lines << QString("%0, %1").arg(brkGetString(brk), kinds.join(" + "));
 	if (brk.off) lines[0].append(", off");
 	if (!brk.cond.empty()) lines << QString("Condition: %0").arg(QString(brk.cond.c_str()));
-	if (brk.action == BRK_ACT_COUNT) lines << "Counter, does not stop";
-	if (brk.action == BRK_ACT_SCR) lines << "Screen dump, does not stop";
+	if (brk.action == BRK_ACT_COUNT) lines << "Counts hits and does not stop";
+	if (brk.action == BRK_ACT_SCR) lines << "Saves the screen and does not stop";
 	if (brk.log) lines << "Writes to the log";
-	if (brk.span == BRK_SPAN_OPEN) lines << QString("Opens a span: %0").arg(brk_span_text(&brk));
+	if (brk.span == BRK_SPAN_OPEN) lines << "Opens a span" << brk_span_text(&brk);
 	if (brk.span == BRK_SPAN_CLOSE) lines << "Closes a span";
 	if (brk.count) lines << QString("Count: %0").arg(brk.count);
 	return lines.join("\n");
