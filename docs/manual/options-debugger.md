@@ -44,7 +44,7 @@ the interface style.
 | **Changed** | a value that changed in the last step |
 | **PC** | the line of the listing at PC |
 | **Block** | a selected block in the listing and the dump |
-| **Break** | the breakpoint marks in the listing, and the bytes with a breakpoint in the dump |
+| **Break** | the breakpoint marks in the listing, and the bytes in the dump whose breakpoint is on |
 | **ID / Label** | the ID field of a disk track, and labels in the listing |
 | **Data** | the data of a disk sector |
 | **CRC** | the checksums on a disk track |

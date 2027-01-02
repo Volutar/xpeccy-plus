@@ -315,7 +315,7 @@ A program on tape usually loads a code block and starts it at its first byte. Th
 1. Mount the tape - do not run it (see [Run a program](getting-started.md#run-a-program)).
 2. Open the Debugger. Click the listing, press G, type `8000` and press Enter. The listing
    shows address 8000 (see [Typing an address](debugger-code.md#typing-an-address)).
-3. Press Space. The line gets a breakpoint, shown in the **Break** color.
+3. Press Space. The line gets a breakpoint: a mark appears before its address.
 4. Press Esc. The machine runs.
 5. Load the tape: `LOAD ""` in 48K BASIC, or **Tape Loader** in the 128K menu.
 6. When the loader jumps to the program, the Debugger opens with the first instruction at
