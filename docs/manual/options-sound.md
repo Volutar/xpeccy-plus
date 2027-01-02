@@ -253,7 +253,8 @@ To set the levels yourself, copy the folder
 [res/drives/fdd35](https://github.com/dotkoval/xpeccy-plus/tree/main/res/drives/fdd35) of
 the source to your disk and, with the emulator closed, set `drive.pack.5.25` or
 `drive.pack.3.5` under `[SOUND]` in `config.conf` to that folder.
-Its `pack.conf` has each part's level in dB (`gain.head`, `gain.motor`, `gain.disk`, `level`);
+Its `pack.conf` has each part's level in dB (`gain.head`, `gain.motor`, `gain.disk`, `level`)
+and may name seeks recorded at other rates (`seek.12.in`, `seek.12.out` for 12 ms a track);
 an edit is heard once Options are applied.
 
 ## Recording the sound
