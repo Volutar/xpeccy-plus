@@ -375,10 +375,10 @@
         <file>res/drives/fdd525/fdd5_out_83_0.flac</file>
         <file>res/drives/fdd525/fdd5_out_83_0_cue.txt</file>
         <file>res/drives/fdd525/pack.conf</file>
-        <file>res/drives/fdd35/fdd3_12ms_cue_table_0_83.txt</file>
-        <file>res/drives/fdd35/fdd3_12ms_cue_table_83_0.txt</file>
-        <file>res/drives/fdd35/fdd3_12ms_isolated_0_83.flac</file>
-        <file>res/drives/fdd35/fdd3_12ms_isolated_83_0.flac</file>
+        <file>res/drives/fdd35/fdd3_cue_table_0_83_12ms.txt</file>
+        <file>res/drives/fdd35/fdd3_cue_table_83_0_12ms.txt</file>
+        <file>res/drives/fdd35/fdd3_full_isolated_0_83_12ms.flac</file>
+        <file>res/drives/fdd35/fdd3_full_isolated_83_0_12ms.flac</file>
         <file>res/drives/fdd35/fdd3_cue_table_0_127.txt</file>
         <file>res/drives/fdd35/fdd3_cue_table_127_0.txt</file>
         <file>res/drives/fdd35/fdd3_door_close.flac</file>
