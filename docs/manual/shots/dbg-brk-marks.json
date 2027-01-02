@@ -1,0 +1,16 @@
+{
+  "args": [
+    "-m", "zx48",
+    "-l", "{media}/timing.lab",
+    "--brk", "{media}/marks.xbrk",
+    "-a", "#8000",
+    "-f", "{media}/timing.bin",
+    "--pc", "#8000"
+  ],
+  "steps": [
+    ["wait", 4000],
+    ["run", "activate-window Xpeccy+ Debugger"],
+    ["wait", 800]
+  ],
+  "crop": [92, 68, 356, 244]
+}

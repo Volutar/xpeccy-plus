@@ -138,6 +138,64 @@ void brk_find_all(int t, int adr, int kind, std::vector<xBrkPoint*>& out) {
 		if (brk_takes(conf.zx, &(*it), t, adr, kind)) out.push_back(&(*it));
 }
 
+// is a point, on or off, over this memory cell or cpu address (-1: none)
+static bool brk_covers(Computer* comp, xBrkPoint* brk, int memType, int abs, int cadr) {
+	int start, size, adr;
+	if (!(brk->fetch || brk->read || brk->write)) return false;
+	if (!brk_map_start(comp, brk, &start, &size)) return false;
+	if (brk->type == BRK_CPUADR) {
+		if (cadr < 0) return false;
+		adr = cadr & 0xffff;
+	} else {
+		if (brk_mem_type(brk->type) != memType) return false;
+		adr = abs % size;
+	}
+	return (adr >= start) && (adr <= start + brk->eadr - brk->adr);
+}
+
+void brk_list_at(Computer* comp, int memType, int abs, int cadr, std::vector<xBrkPoint*>& out) {
+	out.clear();
+	for (xBrkPoint& brk : conf.brk.list)
+		if (brk_covers(comp, &brk, memType, abs, cadr)) out.push_back(&brk);
+}
+
+bool brk_ext_at(Computer* comp, int memType, int abs, int cadr) {
+	EmuLock lock;
+	for (xBrkPoint& brk : brk_ext)
+		if (brk_covers(comp, &brk, memType, abs, cadr)) return true;
+	return false;
+}
+
+// one byte, and nothing in it a click could lose
+static bool brk_is_plain(const xBrkPoint* brk) {
+	return (brk->adr == brk->eadr) && brk->cond.empty() && !brk->log && brk->logx.empty()
+		&& (brk->span == BRK_SPAN_NONE) && (brk->action == BRK_ACT_DBG);
+}
+
+bool brk_click(Computer* comp, int memType, int abs, int cadr) {
+	EmuLock lock;
+	std::vector<xBrkPoint>& list = conf.brk.list;
+	std::vector<xBrkPoint*> points;
+	brk_list_at(comp, memType, abs, cadr, points);
+	if (points.empty()) return false;
+	bool on = false;
+	for (xBrkPoint* brk : points)
+		if (!brk->off) on = true;
+	// from the last: an erased point moves only those after it
+	for (auto it = points.rbegin(); it != points.rend(); it++) {
+		xBrkPoint* brk = *it;
+		if (!on) {
+			brk->off = 0;
+		} else if (!brk->off && brk_is_plain(brk)) {
+			list.erase(list.begin() + (brk - list.data()));
+		} else {
+			brk->off = 1;
+		}
+	}
+	brkInstallAll();
+	return true;
+}
+
 // create breakpoint
 // type		BRK_MEMCELL	memory cell
 //		BRK_CPUADR	cpu address
@@ -383,6 +441,20 @@ void brkXor(int type, int flag, int adr, int mask, int del) {
 	brkSort();
 	brkInstallAll();
 	// brkInstall(brk, del);		// delete if inactive
+}
+
+void brk_set_fetch(int type, int flag, int adr) {
+	EmuLock lock;
+	xBrkPoint brk = brkCreate(type, flag | MEM_BRK_FETCH, adr, -1);
+	xBrkPoint* bp = brkFind(&brk).ptr;
+	if (bp) {
+		bp->fetch = 1;
+		bp->off = 0;
+	} else {
+		conf.brk.list.push_back(brk);
+	}
+	brkSort();
+	brkInstallAll();
 }
 
 static xBrkPoint* brk_by_id(int id) {

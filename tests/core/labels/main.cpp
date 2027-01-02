@@ -551,6 +551,47 @@ int main(int argc, char** argv) {
 		&& flag(0x5c07) == DBG_VIEW_BYTE && flag(0x5c0b) == (DBG_VIEW_WORD | DBG_STMT)
 		&& find_comment(comp_get_xadr(comp, 0x5c00, MEM_VIEW_READ)) == "Used in reading the keyboard");
 	conf.brk.list.clear();
+	{
+		// a click on the listing's mark at 02:0100 (#8100), and what the list holds after it
+		const int abs = (2 << 14) | 0x100;
+		auto list = []() {
+			QStringList res;
+			for (const xBrkPoint& b : conf.brk.list) res.append(brk_text_line(b));
+			return res;
+		};
+		auto click = [&]() {return brk_click(comp, MEM_RAM, abs, 0x8100);};
+		auto armed = [&]() {return comp->brkRamMap[abs] & MEM_BRK_ANY;};
+		brkInstallAll();
+		check("click: no point, nothing done", !click() && list().isEmpty());
+		brk_set_fetch(BRK_MEMCELL, MEM_BRK_RAM, abs);
+		check("click: a Fetch point set", list() == QStringList({"brk 02:0100 exec"}) && armed() == MEM_BRK_FETCH);
+		check("click: a plain point deleted", click() && list().isEmpty() && !armed());
+		// left without a kind and off: not on the listing, used again
+		brkSet(BRK_MEMCELL, MEM_BRK_RAM, abs, -1);
+		conf.brk.list[0].off = 1;
+		bool ok = !click();
+		brk_set_fetch(BRK_MEMCELL, MEM_BRK_RAM, abs);
+		check("click: a point off and of no kind is on again", ok && list() == QStringList({"brk 02:0100 exec"})
+			&& armed() == MEM_BRK_FETCH);
+		// a plain one between two a click must not lose
+		brkSet(BRK_CPUADR, MEM_BRK_WR, 0x80ff, 0x8101);
+		brkSet(BRK_CPUADR, MEM_BRK_RD, 0x8100, -1);
+		for (xBrkPoint& b : conf.brk.list)
+			if (b.read) brk_set_cond(&b, "A==1");
+		ok = click() && !armed() && !comp->brkAdrMap[0x8100];
+		check("click: the plain deleted, the rest off", ok && list() == QStringList({"brk :80FF-8101 write off",
+			"brk :8100 read if \"A==1\" off"}));
+		ok = click();
+		check("click: all off, on again", ok && conf.brk.list.size() == 2 && !conf.brk.list[0].off && !conf.brk.list[1].off
+			&& comp->brkAdrMap[0x8100] == (MEM_BRK_RD | MEM_BRK_WR));
+		brk_ext.push_back(brkCreate(BRK_CPUADR, MEM_BRK_FETCH, 0x8100, -1));
+		ok = brk_ext_at(comp, MEM_RAM, abs, 0x8100) && !brk_ext_at(comp, MEM_RAM, abs, -1);
+		click();
+		check("click: DeZog's point stays", ok && brk_ext.size() == 1 && comp->brkAdrMap[0x8100] == MEM_BRK_FETCH);
+		brk_ext.clear();
+		conf.brk.list.clear();
+		brkInstallAll();
+	}
 	conf.dbg.sysvars = 0;
 	check("system variables switched off", find_label(var, nullptr, LAB_SYSVAR).isEmpty() && find_label("ERR_SP").type < 0);
 	conf.dbg.romlabels = 0;

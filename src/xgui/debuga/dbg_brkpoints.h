@@ -57,6 +57,7 @@ class xBreakTable : public QTableView {
 };
 
 QString brk_span_text(const xBrkPoint*);
+QString brk_tip(const xBrkPoint&);		// all of a point in words, for a tip
 
 class xBrkManager : public QDialog {
 	Q_OBJECT
