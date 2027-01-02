@@ -2950,6 +2950,7 @@ int quick_load(Computer* comp, const QString& path) {
 	if (res) {
 		cheats_forget();
 		game_put(game);			// a question of the load may have been up: game_check had no image yet
+		game_save_side(path, comp);
 		media_follow_game();		// the user's own copy, before the game takes the drive's name
 		game_save_media(path, comp);
 		if (szx_net_strange(game_image(), QString())) game_forget();	// not in, and the title would look it up
