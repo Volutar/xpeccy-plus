@@ -8,6 +8,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -24,6 +25,9 @@ struct npwGet;
 #define NPC_PART_BYTES	(SDC_PART * 512)
 #define NPC_HELD_MAX	(NPC_PARTS_MAX + 64)	// a guest's parts at most, the machine's writes with them: 320 MB
 #define NPC_WANT_MAX	3			// a guest's asks for parts in a row before it gives up
+#define NPC_LIST_MAX	32			// ...and STATEs in a row that lacked parts and answered no ask
+#define NPC_LIST_MIN	8			// parts worth a list first in the session, and a look in the guest's own System/Next
+#define NPC_OWN_MISSES	8			// parts in a row not the host's that end that look
 
 struct npcHash {
 	uint8_t b[16];
@@ -111,6 +115,44 @@ size_t npc_guest_kept();		// those parts, counted
 
 // a STATE's card from parts that came, kept and held: *out (the caller's), or *want; neither: no memory
 bool npc_guest_make(uint32_t serial, const npcManifest& m, SDCard* sdc, sdcMem** out, std::vector<uint32_t>* want);
+
+// The parts a guest has in a System/Next of its own: the volume a program's card is made as, with
+// no program on it, holds System/Next's parts just as the host's does (vFat.baseFirst). Nothing
+// of the host's names or places goes into it: a part is taken by its hash alone
+struct npcOwn {
+	struct part {
+		uint32_t part;
+		npcHash h;
+		uint8_t* buf;		// NPC_PART_BYTES
+	};
+	std::vector<part> got;
+	npcOwn() {}
+	~npcOwn();
+	npcOwn(const npcOwn&) = delete;
+	npcOwn& operator=(const npcOwn&) = delete;
+};
+// the parts of m in want that vf reads as, out of want once found; on any thread, vf the caller's
+// alone. stop: asked as it reads, true ends it. Nothing is read when m is of another size, and no more
+// than the first part (the partition table) when m's is another: a card made elsewhere. The look ends
+// after NPC_OWN_MISSES parts in a row that are not m's: another release, an older layout, or the
+// program's own files
+void npc_own_find(const npcManifest& m, std::vector<uint32_t>* want, vFat* vf, const std::function<bool()>& stop, npcOwn* own);
+// a file read through and thrown away, to have it in the system's cache; stop: asked as it reads
+void npc_file_ahead(const vfHost& host, const char* path, const std::function<bool()>& stop);
+// Beside the find, while it lives: vf's files read through by threads of its own, so that the find has them
+// from the system's cache - the first open of thousands of files, each scanned for viruses, takes seconds
+struct npcAhead {
+	npcAhead(vFat* vf, const std::function<bool()>& stop);		// stop: asked on those threads too
+	~npcAhead();
+	npcAhead(const npcAhead&) = delete;
+	npcAhead& operator=(const npcAhead&) = delete;
+private:
+	struct work;
+	std::unique_ptr<work> w;
+};
+// ...kept for the next npc_guest_make, on its thread: those in want, out of it then, that are
+// still m's (the newest STATE's). How many; the rest go
+int npc_own_put(const npcManifest& m, std::vector<uint32_t>* want, npcOwn* own);
 
 // The guest's parts on disk, between links and sessions: <dir>/<32 hex>.z holds a part's deflated
 // bytes as they came, named by the hash of what they inflate to, written by a thread of its own

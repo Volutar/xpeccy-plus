@@ -32,6 +32,7 @@ void vf_gen_dir(vFat*, int idx, unsigned int sec, unsigned char* dst);
 void vf_gen_file(vFat*, int idx, unsigned int sec, unsigned char* dst);
 void vf_gen_reserved(vFat*, unsigned int lba, unsigned char* dst);	// MBR, gap, boot, FSInfo
 int vf_clust_node(vFat*, unsigned int clu);
+int vf_in_pin(vFat*, int idx);		// a pinned folder, or in one
 // a sector the guest could not read, till it does
 int vf_is_bad(vFat*, unsigned int lba);
 void vf_bad(vFat*, unsigned int lba, int bad);

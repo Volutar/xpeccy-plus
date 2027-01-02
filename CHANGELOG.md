@@ -21,6 +21,12 @@ before that point is upstream's history and is not repeated here.
 - **`run N`** runs N frames and pauses, so a script on the control port can play step by step, the
   same every time.
 
+### Changed
+
+- **Netplay on the ZX Spectrum Next**: joining a program, or the host opening one during a session,
+  is faster when both sides have the same System/Next release. Only the program's files and a few
+  MB more are sent. Both sides need this version.
+
 ### Fixed
 
 - **Integer Scale with a bezel**: the picture no longer gets smaller when you make the window bigger.

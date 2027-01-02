@@ -118,6 +118,8 @@ typedef struct {
 	const char* frozen;		// non-NULL: the folder takes no more of them, they stay in memory; why (vfat_read_only)
 	int home;			// a pinned folder that alone follows the guest (vfat_home), 0 none
 	int own;			// a program's own card (System/Next and its folder), not one the user put in
+	int baseFirst;			// the pinned folders' clusters come last and the rest has one fixed date: the same
+					// folder makes the same sectors whatever is pinned, on every host; before vfat_build
 	vfWr* wr;			// what they did, from the first one on
 } vFat;
 
@@ -145,6 +147,8 @@ int vfat_pin_file(vFat*, int pin);
 int vfat_add(vFat*, int parent, const char* name, unsigned int size, unsigned int mtime, int isdir);
 // lay the tree out on a volume of at least minsec sectors; 0 on failure
 int vfat_build(vFat*, unsigned int minsec);
+// with baseFirst, the write times of the files it dates alike, summed up: no directory has them. 0 without
+unsigned long long vfat_base_print(vFat*);
 // fill one 512-byte sector; 0 if the LBA is outside the volume, or its file could not be read
 int vfat_read(vFat*, unsigned int lba, unsigned char* dst);
 // ...not for the guest: a look at the volume, which marks nothing

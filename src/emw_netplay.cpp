@@ -12,20 +12,41 @@
 #include "xcore/npsync.h"
 #include "xcore/npwire.h"
 #include "xcore/serial.h"
+#include "xcore/sysnext.h"
+#include "xcore/vfat_scan.h"
 #include "xcore/vscalers.h"
 #include "xcore/cheats.h"
 #include "xgui/netplaywin.h"
 
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QThread>
 #include <QUrl>
 
 #define NP_PAUSE_WAIT_MS	10000	// a request for a pause unanswered this long is turned down
 #define NP_PAUSE_AGAIN_MS	30000	// a guest turned down asks again this much later
+#define NP_OWN_MS		10000	// a guest's own System/Next is read this long at most, then the host is asked
+#define NP_OWN_STUCK_MS		12000	// ...and the host is asked by then even if the read hangs
+#define NP_OWN_EXIT_MS		2000	// the program's end waits this long at most for a look to stop
+
+static std::atomic<int> netOwnWorkers{0};	// looks whose thread still runs, stopped ones too
+
+// a guest's look for the host's card in its own System/Next
+struct netOwnLook {
+	std::atomic<bool> stop{false};
+	npcOwn own;			// the worker's till it is done
+	// the newest STATE's, whose lack is asked for after
+	int peer = 0;
+	uint32_t serial = 0;
+	npcManifest m;
+	std::vector<uint32_t> want;
+	qint64 since = 0;
+};
 
 static QString net_path(const npPeerInfo& p) {
 	if (p.state != NP_PEER_UP) return "connecting";
@@ -92,7 +113,7 @@ void MainWin::netSendHello() {
 	o.u8(NPW_HELLO);
 	net_build_put(o, net_own_build());
 	o.str(xm_signature());
-	o.u8((net_join_role == NPRO_OBSERVE) ? NPHF_OBSERVE : (net_join_role == NPRO_NAV) ? NPHF_NAV : 0);
+	o.u8(NPHF_LIST | ((net_join_role == NPRO_OBSERVE) ? NPHF_OBSERVE : (net_join_role == NPRO_NAV) ? NPHF_NAV : 0));
 	o.u64(np_sync_print());
 	np_send(NP_HOST_ID, NPW_CHAN, o.b.data(), o.b.size(), true);
 }
@@ -260,7 +281,7 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		}
 		const bool fresh = (!np_sync_on());
 		np_sync_host_start(conf.zx);
-		np_sync_admit(peer, slot);
+		np_sync_admit(peer, slot, hf & NPHF_LIST);
 		// --role's for the host: from the session's start, its own to change after
 		if (fresh && (net_host_role >= 0)) netSetHostRole(net_host_role);
 		netSendRoster();
@@ -413,6 +434,11 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 		if (ok && (st.card == NPC_CARD)) {
 			sdcMem* made = nullptr;
 			std::vector<uint32_t> want;
+			uint32_t cameAs;
+			uint64_t got, total;
+			int parts, of;
+			npc_guest_progress(&cameAs, &got, &total, &parts, &of);
+			const bool came = of && (cameAs == st.cardSerial);
 			emu_lock();
 			bool in = npc_guest_make(st.cardSerial, st.cardMap, conf.zx->sdc, &made, &want);
 			emu_unlock();
@@ -434,18 +460,23 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 				return;
 			}
 			if (!in) {
-				if (++netCardWants > NPC_WANT_MAX) {
+				// not an answer: a new card's list alone, one that went to all before the host
+				// had this side's ask, or another program's while the look goes on
+				const bool answer = came && netCardAsked;
+				if (came) netCardAsked = false;
+				if (answer ? (++netCardWants > NPC_WANT_MAX) : (++netCardLists > NPC_LIST_MAX)) {
 					netLeaveSaying("Left the session. The host's SD card arrived incomplete");
 					return;
 				}
-				xlog(XLG_NET, XLL_WARN, "netplay: %i parts of the host's SD card lacking: asked again", (int)want.size());
-				np_sync_card_want(peer, st.cardSerial, want);
+				if (!netOwnStart(peer, st.cardSerial, st.cardMap, want)) netCardAsk(peer, st.cardSerial, want);
 				return;
 			}
-			netCardWants = 0;
 			made->ro = st.cardMap.ro;	// the lock switch comes with the SZX
 			card.reset(made);
 		}
+		netOwnStop();
+		netOwnLooked = netCardAsked = false;		// the host's next card may have more of it
+		netCardWants = netCardLists = 0;
 		// the frames on a guess put right on the machine they ran on, and no frame more before
 		// the STATE goes in: the lock is let go only for a switch of machines (the old one's go),
 		// and no frame runs meanwhile
@@ -519,6 +550,77 @@ void MainWin::netSyncMessage(int peer, const std::vector<uint8_t>& msg) {
 	}
 }
 
+// guest: the host sends the machine again with these parts of its card
+void MainWin::netCardAsk(int peer, uint32_t serial, const std::vector<uint32_t>& want) {
+	if (want.empty()) xlog(XLG_NET, XLL_INFO, "netplay: the host's SD card is whole here, asking the host for the machine");
+	else if (netCardWants) xlog(XLG_NET, XLL_WARN, "netplay: %i parts of the host's SD card still lacking: asked again", (int)want.size());
+	else xlog(XLG_NET, XLL_INFO, "netplay: asking the host for %i parts of its SD card", (int)want.size());
+	netCardAsked = true;
+	np_sync_card_want(peer, serial, want);
+}
+
+// false: looked already, or too little to look for
+bool MainWin::netOwnStart(int peer, uint32_t serial, const npcManifest& m, const std::vector<uint32_t>& want) {
+	if (!netOwn) {
+		if (netOwnLooked || (want.size() < NPC_LIST_MIN)) return false;
+		netOwnLooked = true;
+		auto look = std::make_shared<netOwnLook>();
+		look->since = QDateTime::currentMSecsSinceEpoch();
+		netOwn = look;
+		const QString own = sn_own_release();
+		netOwnWorkers++;
+		mediaThread([look, own, m, want]() {
+			std::vector<uint32_t> left = want;
+			auto stop = [look]() {return look->stop || (QDateTime::currentMSecsSinceEpoch() - look->since > NP_OWN_MS);};
+			for (const QString& dir : sn_system_here(own)) {
+				if (left.empty() || stop()) break;
+				vFat* vf = vfat_scan_base(dir, m.sectors, stop);
+				{
+					npcAhead ahead(vf, stop);
+					npc_own_find(m, &left, vf, stop, &look->own);
+				}
+				vfat_free(vf);
+			}
+			netOwnWorkers--;
+		}, [this, look]() {netOwnEnd(look, true);});
+		QTimer::singleShot(NP_OWN_STUCK_MS, this, [this, look]() {netOwnEnd(look, false);});
+	}
+	// another STATE while it goes on: that one's lack is asked for
+	netOwn->peer = peer;
+	netOwn->serial = serial;
+	netOwn->m = m;
+	netOwn->want = want;
+	netMachineComing();
+	return true;
+}
+
+// done: its worker is through, what it found can be taken
+void MainWin::netOwnEnd(const std::shared_ptr<netOwnLook>& look, bool done) {
+	if (netOwn != look) return;		// stopped, or asked already
+	netOwnStop();
+	const int lacked = (int)look->want.size();
+	const int found = done ? npc_own_put(look->m, &look->want, &look->own) : 0;
+	xlog(XLG_NET, XLL_INFO, "netplay: %i of %i parts of the host's SD card from this side's System/Next (%lld ms)", found, lacked,
+		QDateTime::currentMSecsSinceEpoch() - look->since);
+	netMachineComing();
+	netCardAsk(look->peer, look->serial, look->want);
+}
+
+void MainWin::netOwnStop() {
+	if (netOwn) netOwn->stop = true;
+	netOwn.reset();
+}
+
+// the window's end: no look goes on past it, or the statics of the scan would end under it. One in a
+// read that hangs is left behind: the read over, it ends at its next ask whether to stop
+void MainWin::netOwnFinish() {
+	netOwnStop();
+	QElapsedTimer t;
+	t.start();
+	while (netOwnWorkers && (t.elapsed() < NP_OWN_EXIT_MS)) QThread::msleep(5);
+	if (netOwnWorkers) xlog(XLG_NET, XLL_WARN, "netplay: a read of this side's System/Next hangs, left behind");
+}
+
 // guest: a part of the host's SD card, or the head before them; the transfer shown as it goes
 // (four times a second), and the wait for the machine not taken for a host gone quiet
 void MainWin::netCardIn(const std::vector<uint8_t>& msg) {
@@ -586,6 +688,7 @@ void MainWin::netCardOutShow(const npStatus& st) {
 
 // A guest out of the session on its own, told why (logged too) in a box that holds nothing up
 void MainWin::netLeaveSaying(const QString& text) {
+	netOwnStop();
 	// plain np_leave: a reason would be "lost" and hold the host
 	np_sync_end(conf.zx);
 	np_leave();
@@ -803,6 +906,7 @@ void MainWin::netUpdate() {
 	if (grabMice && !np_sync_mouse_mine()) mouseGrabOff();	// the mouse went to another player
 	// parts of a card that came for a link now gone go too, with or without a STATE
 	if ((st.role != NP_ROLE_GUEST) || (st.state != NP_UP)) {
+		netOwnStop();
 		npc_guest_drop();
 		osdLog.drop(OSDT_CARD);
 	}
@@ -812,8 +916,11 @@ void MainWin::netUpdate() {
 	// host when the last guest has gone
 	if ((st.role == NP_ROLE_GUEST) && (st.state == NP_UP) && (netHelloFor != st.attempt)) {
 		netHelloFor = st.attempt;
-		netCardWants = -1;		// the first STATE has the card's list alone: its ask is not counted
+		netCardWants = netCardLists = 0;
+		netCardAsked = false;
 		npc_guest_drop();		// parts of a link before this one
+		netOwnStop();
+		netOwnLooked = false;
 		netSendHello();
 	}
 	np_sync_card_ahead(st.role == NP_ROLE_HOST);		// the card read for a guest before one comes
@@ -857,7 +964,7 @@ void MainWin::netUpdate() {
 		netRosterSent.clear();
 		netRoster.clear();
 		netPeerBuild.clear();
-		netCardWants = 0;
+		netCardWants = netCardLists = 0;
 		netCardOut.clear();
 		netCardOutSeen.clear();
 		netCardOutAt.clear();

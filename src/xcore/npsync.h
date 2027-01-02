@@ -137,8 +137,8 @@ void np_sync_install(std::function<void(int peer, const std::vector<uint8_t>& ms
 // host: the machine becomes the session's (out of the lock: it turns things off first)
 void np_sync_host_start(Computer*);
 // host: a guest whose HELLO was right: the machine goes to it at the next frame end, and
-// slot `slot` once it has caught up
-void np_sync_admit(int peer, int slot);
+// slot `slot` once it has caught up. lists: its NPHF_LIST
+void np_sync_admit(int peer, int slot, bool lists);
 // host: the Next's card is a folder of the user's whose files take the machine's writes: it
 // goes to guests once it takes no more (np_sync_card_keep), which the host is asked first.
 // NPC_FOLDER: ask; NPC_BIG: its files are more than a card sends; NPC_NONE: nothing to ask

@@ -12,6 +12,7 @@
 #include <sys/types.h>
 
 #include <algorithm>
+#include <atomic>
 #include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
@@ -20,6 +21,7 @@
 #include <deque>
 #include <mutex>
 #include <random>
+#include <system_error>
 #include <tuple>
 #include <zlib.h>
 
@@ -424,6 +426,13 @@ static bool npc_guest_fail() {
 	return false;
 }
 
+// a part checked, for the next npc_guest_make: buf is npcIn's from here on
+static void npc_keep(uint32_t part, const npcHash& h, uint8_t* buf) {
+	auto k = npcIn.kept.find(part);
+	if (k != npcIn.kept.end()) free(k->second.second);
+	npcIn.kept[part] = {h, buf};
+}
+
 size_t npc_guest_kept() {
 	return npcIn.kept.size();
 }
@@ -580,9 +589,7 @@ bool npc_guest_make(uint32_t serial, const npcManifest& m, SDCard* sdc, sdcMem**
 			if (from[i] != CAME) continue;
 			npc_guest_cache(m, i);
 			auto it = npcIn.parts.find(m.parts[i].first);
-			auto k = npcIn.kept.find(m.parts[i].first);
-			if (k != npcIn.kept.end()) free(k->second.second);
-			npcIn.kept[m.parts[i].first] = {m.parts[i].second, it->second.first};
+			npc_keep(m.parts[i].first, m.parts[i].second, it->second.first);
 			npcIn.parts.erase(it);
 		}
 		return false;
@@ -621,6 +628,112 @@ bool npc_guest_make(uint32_t serial, const npcManifest& m, SDCard* sdc, sdcMem**
 	npc_guest_drop();
 	*out = card;
 	return true;
+}
+
+npcOwn::~npcOwn() {
+	for (part& p : got) free(p.buf);
+}
+
+// false: a file of it does not read, or stop said so (*on false then)
+static bool npc_own_read(vFat* vf, uint32_t part, uint32_t n, uint8_t* buf, const std::function<bool()>& stop, bool* on) {
+	memset(buf, 0x00, NPC_PART_BYTES);
+	for (uint32_t i = 0; i < n; i++) {
+		if (!(i & 63) && stop()) *on = false;
+		if (!*on || !vfat_peek(vf, part * SDC_PART + i, buf + i * 512)) return false;
+	}
+	return true;
+}
+
+void npc_own_find(const npcManifest& m, std::vector<uint32_t>* want, vFat* vf, const std::function<bool()>& stop, npcOwn* own) {
+	if (!vf || (vf->volume != m.sectors) || m.parts.empty() || m.parts[0].first) return;
+	const std::map<uint32_t, npcHash> in(m.parts.begin(), m.parts.end());
+	std::vector<uint32_t> left;
+	uint8_t* buf = (uint8_t*)malloc(NPC_PART_BYTES);
+	bool on = true;
+	int missed = 0;
+	const uint32_t first = npc_part_sectors(m.sectors, 0);
+	if (!buf || !npc_own_read(vf, 0, first, buf, stop, &on) || (npc_hash(buf, (size_t)first * 512) != m.parts[0].second)) {
+		free(buf);
+		return;
+	}
+	for (uint32_t part : *want) {
+		const auto f = in.find(part);
+		const uint32_t n = npc_part_sectors(m.sectors, part);
+		bool got = false;
+		if (missed >= NPC_OWN_MISSES) on = false;
+		if (on && !buf) on = (buf = (uint8_t*)malloc(NPC_PART_BYTES)) != nullptr;
+		if (on && n && (f != in.end()))
+			got = npc_own_read(vf, part, n, buf, stop, &on) && (npc_hash(buf, (size_t)n * 512) == f->second);
+		if (got) {
+			own->got.push_back({part, f->second, buf});
+			buf = nullptr;
+			missed = 0;
+		} else {
+			left.push_back(part);
+			missed++;
+		}
+	}
+	free(buf);
+	want->swap(left);
+}
+
+void npc_file_ahead(const vfHost& host, const char* path, const std::function<bool()>& stop) {
+	FILE* file = host.open ? host.open(host.ctx, path, "rb") : fopen(path, "rb");
+	if (!file) return;
+	std::vector<char> buf(1 << 18);
+	while (!stop() && (fread(buf.data(), 1, buf.size(), file) == buf.size())) {}
+	fclose(file);
+}
+
+struct npcAhead::work {
+	vfHost host{};
+	std::function<bool()> stop;
+	std::vector<std::string> files;
+	std::atomic<size_t> next{0};
+	std::atomic<bool> end{false};
+	std::vector<xStdThread> th;
+	void run();
+};
+
+void npcAhead::work::run() {
+	const auto over = [this]() {return end || stop();};
+	for (size_t i = next++; (i < files.size()) && !over(); i = next++) npc_file_ahead(host, files[i].c_str(), over);
+}
+
+#define NPC_AHEAD_THREADS	4
+
+npcAhead::npcAhead(vFat* vf, const std::function<bool()>& stop) : w(new work) {
+	if (!vf) return;
+	w->host = vf->host;
+	w->stop = stop;
+	vfat_files(vf, [](void* ctx, const char* path, unsigned int) {((std::vector<std::string>*)ctx)->push_back(path);}, &w->files);
+	work* p = w.get();
+	w->th.reserve(NPC_AHEAD_THREADS);
+	try {
+		for (int i = 0; i < NPC_AHEAD_THREADS; i++) w->th.push_back(xStdThread([p]() {p->run();}));
+	} catch (const std::system_error&) {}		// no thread to be had: the find reads them itself
+}
+
+npcAhead::~npcAhead() {
+	w->end = true;
+	for (xStdThread& t : w->th) t.join();
+}
+
+int npc_own_put(const npcManifest& m, std::vector<uint32_t>* want, npcOwn* own) {
+	const std::map<uint32_t, npcHash> in(m.parts.begin(), m.parts.end());
+	int n = 0;
+	for (npcOwn::part& p : own->got) {
+		const auto f = in.find(p.part);
+		const auto w = std::find(want->begin(), want->end(), p.part);
+		if ((w == want->end()) || (f == in.end()) || (f->second != p.h)) continue;
+		want->erase(w);
+		npc_keep(p.part, p.h, p.buf);
+		p.buf = nullptr;
+		n++;
+	}
+	for (npcOwn::part& p : own->got) free(p.buf);
+	own->got.clear();
+	return n;
 }
 
 // --- the guest's cache on disk ---
@@ -927,9 +1040,7 @@ int npc_cache_fill(const npcManifest& m, const std::vector<uint32_t>& want) {
 	for (job& j : jobs) {
 		if (j.bad) npc_remove(j.path);
 		if (!j.buf) continue;
-		auto k = npcIn.kept.find(j.part);
-		if (k != npcIn.kept.end()) free(k->second.second);
-		npcIn.kept[j.part] = {j.h, j.buf};
+		npc_keep(j.part, j.h, j.buf);
 		npc_touch(j.path);		// used: the last to go
 		found++;
 	}
