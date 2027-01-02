@@ -241,8 +241,7 @@ static bool read_way(const FileReader& rd, const std::string& spec, int rate, Se
 	return true;
 }
 
-// a seek, both ways, and how close the head's steps are for it to play; the recorded steps are
-// in pk by then
+// a seek, both ways, and how far apart steps may be to play it; pk's steps are read before it
 static bool read_seek(const FileReader& rd, const std::string& key, const std::string& in, const std::string& out,
 		double ms, const Pack& pk, Seek& sk, std::string& err) {
 	if (!read_way(rd, in, pk.rate, sk, DIR_IN, err) || !read_way(rd, out, pk.rate, sk, DIR_OUT, err)) {
@@ -285,8 +284,8 @@ static bool read_more(const FileReader& rd, std::map<std::string, std::string>& 
 		const std::string key = "seek." + std::to_string(ms);
 		Seek sk;
 		if (!read_seek(rd, key, kv[key + ".in"], kv[key + ".out"], ms, pk, sk, err)) return false;
-		// steps a little faster than its rate play it too, each piece 1/12 of its length late at
-		// most: over 83 tracks that stays within lagCap, 250 ms, for a rate of up to 36 ms
+		// steps up to 1/12 closer play it too: the lag grows by ms / 12 a track, over 83 tracks
+		// within lagCap, 250 ms, for a rate of up to 36 ms
 		sk.ivFrom = (int)(pk.rate * ms * 11 / 12000);
 		pk.more.push_back(std::move(sk));
 	}
