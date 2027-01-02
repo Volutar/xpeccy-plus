@@ -162,8 +162,8 @@ void np_local_start(Computer* comp) {
 	np_in_reset();
 	emu_lock();
 	np_host_off(comp);
-	np_mach_clear(comp, &npM);
 	x_keys_gone();
+	np_mach_clear(comp, &npM);
 	// the session's clock and seed: this host's, as the host of a session gives them
 	xhost_session_start(comp, xhost_local_secs(), xhost_seed());
 	xm_ghost_set(comp, 1);
@@ -791,8 +791,8 @@ static void npe_start(Computer* comp, int nslots, int local, const char* log, in
 	npE.picHash = 1;
 	npE.log = log ? fopen(log, "w") : NULL;
 	np_host_off(comp);
-	np_mach_clear(comp, &npM);
 	x_keys_gone();
+	np_mach_clear(comp, &npM);
 	xhost_session_start(comp, xhost_local_secs(), xhost_seed());
 	npOn.store(1);
 }
@@ -1113,6 +1113,7 @@ static struct {
 	long long waitUntil;		// time sync: no frame before this (a whole frame's wait)
 	long long stallSince;		// ns: np_sync_wait has held the machine since, 0 not
 	int settled;			// host: np_settle_host ran since the last frame end
+	int holdTo;			// host: its records to here went into its machine as a hold began
 	long long holdAsked;		// host: a hold wanted since, its frame end's records awaited (0: none)
 	int waits;
 	long long starved;		// the machine stopped for the others' records (each stop once): a stutter
@@ -2520,6 +2521,7 @@ static void npl_reset() {
 	npL.waitUntil = 0;
 	npL.stallSince = 0;
 	npL.holdAsked = 0;
+	npL.holdTo = 0;
 	npL.waits = 0;
 	npL.starved = 0;
 	npL.starving = 0;
@@ -3112,27 +3114,40 @@ bool np_sync_state_in(Computer* comp, int peer, const npSyncState& st) {
 	return true;
 }
 
-// Host, each turn of the emulation's loop (under the lock): a pause, autostart, fast loading
-// or Fast mode holds the session while the host's machine runs alone; then a STATE to all.
-// What went into the host's slot since the last frame end, as its machine begins to run alone:
-// into the machine, as all it presses from here on. Left for the next frame end it was lost.
-// Twice: what went up in the frame it went down in comes with the second
+// this side's record into the machine now, its track told
+static void npl_hold_put(Computer* comp, const unsigned char* data, int size) {
+	const unsigned char* rec[NP_SLOTS] = {NULL};
+	int len[NP_SLOTS] = {0};
+	rec[npLocal] = data;
+	len[npLocal] = size;
+	np_apply(comp, &npM, npTable, rec, len);
+	npt_feed(&npTrLag[npLocal], data, size);
+}
+
+// The host's machine begins to run alone: what its hands did and the machine has not had goes
+// in now, as all they do from here on, and no later press of the same key is one too many
 static void npl_hold_input(Computer* comp) {
 	if (npLocal < 0) return;
+	// the records made for frame ends to come, by the input delay: the jump after the hold
+	// leaves those frames out. Once, when a hold comes right after another
+	npl_lag_to(npE.frame);
+	for (int g = std::max(npE.frame, npL.holdTo) + 1; g <= npE.knownTo[npLocal]; g++) {
+		const std::vector<unsigned char>& r = npe_in(g).rec[npLocal];
+		if (!r.empty() && !npe_skipped(g)) npl_hold_put(comp, r.data(), (int)r.size());
+	}
+	npL.holdTo = npE.knownTo[npLocal];
+	// ...and the one not made yet. Twice: what went up in the frame it went down in comes second
 	static npRec left = {NULL, 0, 0};
 	for (int i = 0; i < 2; i++) {
 		np_take(npLocal, &left);
 		if (!left.len) continue;
-		const unsigned char* rec[NP_SLOTS] = {NULL};
-		int len[NP_SLOTS] = {0};
-		rec[npLocal] = left.data;
-		len[npLocal] = left.len;
-		np_apply(comp, &npM, npTable, rec, len);
+		npl_hold_put(comp, left.data, left.len);
 		npt_feed(&npTr[npLocal], left.data, left.len);
-		npt_feed(&npTrLag[npLocal], left.data, left.len);
 	}
 }
 
+// Host, each turn of the emulation's loop (under the lock): a pause, autostart, fast loading
+// or Fast mode holds the session while the host's machine runs alone; then a STATE to all.
 void np_sync_phase(Computer* comp) {
 	if (!npL.host || (npL.state == NPS_OFF)) return;
 	int want = conf.emu.pause ? (pause_has(PR_NETLOST) ? NPH_LOST : pause_has(PR_PAUSE) ? NPH_PAUSE : NPH_OTHER)
