@@ -57,6 +57,9 @@ struct Chain {
 // A seek recorded at one rate: a piece a track each way (the mid), as many as the steps or more
 struct Seek {
 	std::vector<Pcm> mid[2];
+	// where in its piece a seek's first step goes on after its head, past the end: in the next
+	// piece; 0: it plays its own window
+	std::vector<int> into[2];
 	int seekTracks = 0;		// the pieces a set holds
 	double ms = 0;			// the rate it was recorded at
 	int ivFrom = 0;			// steps ivFrom..chainIv samples apart can chain its mids
@@ -129,6 +132,7 @@ struct HeadLayer {
 	int lastSet = 0;		// the mid last taken
 	const Pcm* lastTail = nullptr;	// ...the tail to follow it
 	int lastM = -1;			// ...the piece it played
+	Seg late;			// a seek's second piece, where its first step's head ran into it
 	int upNext = 0;			// after a knock, the run-up's next piece; 0: none
 	bool lastPast = false;		// the last mid was past the pack or an edge piece
 	// for tests: every join's two samples (null: not kept), every mid's set and piece, and

@@ -1255,20 +1255,24 @@ static void test_rates(Engine* e) {
 	for (const Seek& s : pk.more) {
 		unsigned long long h = 0xcbf29ce484222325ULL;
 		size_t lo = (size_t)-1, hi = 0;
+		int into = 0;
 		for (int set = 0; set < 2; set++) {
 			for (const Pcm& p : s.mid[set]) {
 				h = fnv(h, p);
 				lo = std::min(lo, p.size());
 				hi = std::max(hi, p.size());
 			}
+			for (int v : s.into[set]) into += (v > 0);
 		}
-		printf("%s: %i tracks, for steps %i to %i samples apart, pieces of %zu to %zu, hash %016llx\n",
-			name(&s).c_str(), s.seekTracks, s.ivFrom, s.chainIv, lo, hi, h);
+		printf("%s: %i tracks, for steps %i to %i samples apart, pieces of %zu to %zu, hash %016llx; %i first steps go on in it\n",
+			name(&s).c_str(), s.seekTracks, s.ivFrom, s.chainIv, lo, hi, h, into);
 	}
 	const Seek& sk = pk.more[0];
 	double ms = sk.ms;
-	// a seek one way: the first step's own head and window, this seek's pieces, the last one's tail
-	struct {int from, to;} runs[] = {{0, 79}, {79, 0}, {0, 39}, {39, 0}, {0, 83}, {83, 0}, {0, 2}, {2, 0}, {10, 13}, {50, 49}};
+	// a seek one way: the first step's own head, then its window or, where the cue table says so,
+	// this seek's recording; its pieces; the last one's tail
+	struct {int from, to;} runs[] = {{0, 79}, {79, 0}, {0, 39}, {39, 0}, {0, 83}, {83, 0}, {0, 2}, {2, 0}, {10, 13}, {50, 49},
+			{72, 80}, {72, 74}, {68, 60}};
 	for (auto& r : runs) {
 		int dir = (r.to > r.from) ? 1 : -1, set = (dir > 0) ? DIR_IN : DIR_OUT;
 		HeadLayer h;
@@ -1282,18 +1286,22 @@ static void test_rates(Engine* e) {
 		Pcm got = render_steps(h, ev, 1800, r.from);
 		int kl = h.sidx(r.from, dir);
 		Pcm want = pk.head[set][kl];
-		want.insert(want.end(), pk.win[set][kl].begin(), pk.win[set][kl].end());
+		int m0 = h.pidx(r.from, dir, sk), from = (abs(r.to - r.from) > 1) ? sk.into[set][m0] : 0;
+		const Pcm& first = from ? sk.mid[set][m0] : pk.win[set][kl];
+		int skip = std::max(0, from - (int)first.size());	// the head ran into the next piece
+		want.insert(want.end(), first.begin() + from - skip, first.end());
 		for (int t = r.from + dir; t != r.to; t += dir) {
 			kl = h.sidx(t, dir);
 			const Pcm& m = sk.mid[set][h.pidx(t, dir, sk)];
-			want.insert(want.end(), m.begin(), m.end());
+			want.insert(want.end(), m.begin() + skip, m.end());
+			skip = 0;
 		}
 		want.insert(want.end(), pk.tail[set][kl].begin(), pk.tail[set][kl].end());
 		bool one = true, rising = true;
 		if (abs(r.to - r.from) > 1)
 			for (const Seek* s : seeks) one = one && (s == &sk);
 		for (auto& j : joins) rising = rising && (j.first < 0) && (j.second >= 0);
-		printf("%i to %i at %g ms: its pieces in order after the first step's window: %s; no other seek's: %s; on a rising crossing: %s; let go %i, own head %i\n",
+		printf("%i to %i at %g ms: its pieces in order after the first step: %s; no other seek's: %s; on a rising crossing: %s; let go %i, own head %i\n",
 			r.from, r.to, ms, ok(trimmed(got) == trimmed(want)), ok(one), ok(rising), h.stats.dropped, h.stats.separate);
 	}
 	// what each rate plays, a seek across the disk
