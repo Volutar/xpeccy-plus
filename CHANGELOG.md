@@ -26,10 +26,19 @@ before that point is upstream's history and is not repeated here.
 - **Netplay on the ZX Spectrum Next**: joining a program, or the host opening one during a session,
   is faster when both sides have the same System/Next release. Only the program's files and a few
   MB more are sent. Both sides need this version.
+- **Control port**: `open` with a `.nex` or `.snx` file switches to the ZX Spectrum Next, as
+  File > Open does.
+- **`--bench`**: if a file does not open, nothing is run and the exit code is 3.
 
 ### Fixed
 
 - **Integer Scale with a bezel**: the picture no longer gets smaller when you make the window bigger.
+- **Gamepads**: a button held while you pause and resume no longer leaves its key pressed.
+- **Netplay**: a joystick direction the host holds over a pause or Fast Mode stays held, and a key
+  pressed then no longer sticks when the Console opens.
+- **Quick saves**: loading an older save of a two-sided game names the right side in the title.
+- **WAV**: a tape too long for a WAV file is refused at once, not after filling the disk. A very big
+  WAV no longer crashes the program: it is read in part.
 
 ## 2027.1 - 2027-01-01
 
