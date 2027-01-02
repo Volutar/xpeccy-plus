@@ -112,9 +112,8 @@ to the line under the cursor, without a breakpoint in the list (see
 
 ![Breakpoint marks in the listing](images/dbg-brk-marks.png)
 
-A line with a breakpoint has a mark before its address. If the breakpoint is on, the text of
-the line is in the breakpoint color too, except on the line at PC, which keeps its own color.
-A hollow mark on that line has the color of its text.
+A line with a breakpoint has a mark before its address, in the breakpoint color. A hollow
+mark on the line at PC has the color of that line's text.
 
 | Mark | Breakpoint |
 |---|---|
