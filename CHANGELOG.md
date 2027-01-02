@@ -23,9 +23,9 @@ before that point is upstream's history and is not repeated here.
 
 ### Changed
 
-- **Netplay on the ZX Spectrum Next**: joining a program is faster when both sides have the same
-  System/Next release. Only the program's files and a few MB more are sent. Both sides need this
-  version.
+- **Netplay on the ZX Spectrum Next**: joining a program, or the host opening one during a session,
+  is faster when both sides have the same System/Next release. Only the program's files and a few
+  MB more are sent. Both sides need this version.
 
 ### Fixed
 
