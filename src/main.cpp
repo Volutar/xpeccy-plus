@@ -489,7 +489,8 @@ static bool open_cli_file(MainWin& mwin, const char* name, int drv, int run, boo
 		mwin.setMachine(mac);
 	const bool screen = file_is_screen(conf.zx, path, FG_ALL);
 	if (screen && !cliHeadless) {		// shown over the machine, which starts as it is closed
-		if (mwin.viewOpen(path)) mwin.fileSay(media_place(path, FG_ALL, drv), path);
+		if (!mwin.viewOpen(path)) return false;
+		mwin.fileSay(media_place(path, FG_ALL, drv), path);
 		return true;
 	}
 	if (load_file(conf.zx, path.toLocal8Bit().constData(), FG_ALL, drv) != ERR_OK) return false;
