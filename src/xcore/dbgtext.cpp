@@ -304,6 +304,14 @@ bool dt_parse_line(const QString& raw, dtRecord* rec) {
 			return dt_bad(rec, "a length out of range: " + len);
 		return true;
 	}
+	if ((kw == "num") || (kw == "adr")) {
+		rec->type = DT_REC_OPER;
+		rec->view = (kw == "num") ? DBG_VIEW_WORD : DBG_VIEW_ADDR;
+		QString where = dt_take(line, &pos);
+		if (!dt_place_parse(where, &rec->at, false) || (rec->at.kind != DT_PLACE_ROM) || (rec->at.end >= 0))
+			return dt_bad(rec, "not a place in a ROM: " + where);
+		return true;
+	}
 	if (kw == "comment") {
 		rec->type = DT_REC_COMMENT;
 		QString where = dt_take(line, &pos);

@@ -446,8 +446,8 @@ void placeLabel(Computer* comp, dasmData& drow) {
 	while (work && (shift < 64)) {		// as far back as the longest system variable
 		xadr = dasm_xadr(comp, drow.oadr - shift);
 		lab = find_label(xadr, &rom, LAB_SYSVAR);
-		// a count or a zero far more often than an address: LD BC,#0010 is not PRINT_A_1
-		if (rom && (drow.oadr >= 0) && (drow.oadr < 0x100) && dasm_word_imm(drow.command)) return;
+		if (rom && (drow.oadr >= 0) && dasm_word_imm(drow.command)
+			&& labels_rom_plain(dasm_xadr(comp, drow.adr), drow.oadr)) return;
 		if (lab.isEmpty()) {
 			if (drow.oflag & OF_MEMADR) {
 				shift++;

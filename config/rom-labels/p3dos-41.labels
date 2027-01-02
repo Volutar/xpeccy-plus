@@ -29,6 +29,10 @@
 ; rom NAME <MD5 of a 16K bank> [skip what that bank has not], the bundled images
 ; above it; NAME:ADDR LABEL a name; db/dw/da/dm/dc NAME:ADDR LENGTH data, N*K for
 ; K statements of N.
+;
+; Changed for Xpeccy+ on 2027-01-02: a word that is a number, or an address in another
+; ROM, is dw, not da; num/adr NAME:ADDR: the word in the instruction there is a number /
+; an address, where the Debugger by itself would take it for the other.
 ; plus3-41.rom bank 2
 rom P3DOS_41 ba2c346195c3b337f4dec0f40d23b200
 P3DOS_41:0000 P3DOS.FILL_0000
@@ -793,11 +797,11 @@ db P3DOS_41:106A 6
 db P3DOS_41:1517 25
 db P3DOS_41:17CB 5
 db P3DOS_41:17F6 11
-dw P3DOS_41:1801 5
+da P3DOS_41:1801 5
 db P3DOS_41:180B 11
-dw P3DOS_41:1816 5
+da P3DOS_41:1816 5
 db P3DOS_41:1830 13
-dw P3DOS_41:183D 4
+da P3DOS_41:183D 4
 db P3DOS_41:1AAE 8
 db P3DOS_41:1B27 9
 db P3DOS_41:1C58 40
@@ -824,3 +828,5 @@ db P3DOS_41:2CE0 4384
 db P3DOS_41:3E41 191
 db P3DOS_41:3F63 156
 db P3DOS_41:3FFF 1
+num P3DOS_41:01D0
+num P3DOS_41:26B3

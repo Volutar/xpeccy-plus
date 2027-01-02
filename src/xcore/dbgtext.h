@@ -36,6 +36,7 @@ enum {
 	DT_REC_NONE = 0,	// a blank line or a comment line
 	DT_REC_LABEL,		// WHERE NAME [SIZE]
 	DT_REC_DATA,		// db/dw/da/dm/dc WHERE LEN|N*K, code WHERE LEN
+	DT_REC_OPER,		// num/adr WHERE: what the word in the instruction there is
 	DT_REC_COMMENT,		// comment WHERE text
 	DT_REC_ROM,		// rom NAME MD5 [skip X...]: X a name, a place, a range of places
 	DT_REC_BRK,		// brk [WHERE] words
@@ -58,7 +59,7 @@ typedef struct {
 	dtPlace at;
 	QString name;		// LABEL: the name; ROM: the ROM's name; MACHINE: the machine
 	int size;		// LABEL: its size in bytes, 0: none given
-	int view;		// DATA: DBG_VIEW_*
+	int view;		// DATA: DBG_VIEW_*; OPER: DBG_VIEW_WORD a number, _ADDR an address
 	int unit;		// DATA: bytes an element takes, 1 or 2
 	int len;		// DATA: elements a statement has
 	int count;		// DATA: statements, one after another

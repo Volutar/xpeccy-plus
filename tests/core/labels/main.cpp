@@ -247,8 +247,9 @@ int main(int argc, char** argv) {
 	installDir = temp.path();
 	const char* lists[][2] = {
 		{"a.labels", "; a list\nrom LA %1\nLA:0010 SYSA.ENTRY\nLA:0020 SYSA.ONLYA\ndb LA:3D00 8\ndm LA:0100 4\n"
-			"db LA:3D10 3*2\n"},
-		{"b.labels", "rom LB %1 skip LB:0200 LB:3E00\nLB:0018 SYSB.ENTRY\ndw LB:0200 1\ndw LB:0300 1\ndb LB:3E00 2\n"},
+			"db LA:3D10 3*2\nlater LA:0060 1\nnum LA:0040\nadr LA:0050\n"},
+		{"b.labels", "rom LB %1 skip LB:0200 LB:3E00 LB:0070\nLB:0018 SYSB.ENTRY\ndw LB:0200 1\ndw LB:0300 1\ndb LB:3E00 2\n"
+			"num LB:0070\nadr LB:0078\n"},
 		{"b2.labels", "rom LB2 %1\nLB2:0020 SYSA.ONLYA\n"},
 		{"c.labels", "05:5C3D SYSA.ERR_SP\n05:5C3F SYSA.LIST_SP\n"},
 		{"d.labels", "05:5C00 SYSC.NOT_FITTED\n"},
@@ -283,6 +284,28 @@ int main(int argc, char** argv) {
 	check("statements of a data range", labels_rom_view(0x3D10) == (DBG_VIEW_BYTE | DBG_STMT)
 		&& labels_rom_view(0x3D11) == DBG_VIEW_BYTE && labels_rom_view(0x3D13) == (DBG_VIEW_BYTE | DBG_STMT)
 		&& labels_rom_view(0x3D15) == DBG_VIEW_BYTE && labels_rom_view(0x3D16) == DBG_VIEW_CODE);
+	// each place with a value the rule takes for a number and one it takes for an address
+	auto plain = [](int abs, int type = MEM_ROM) {
+		xAdr at = {type, abs >> 14, abs & 0x3fff, abs};
+		return QString("%1%2").arg(labels_rom_plain(at, 0x20) ? 1 : 0).arg(labels_rom_plain(at, 0x100) ? 1 : 0);
+	};
+	const QString byRule = "10";
+	check("an instruction's word: below #0100 a number, as a list says where it does", plain(0x41) == byRule
+		&& plain(0x40) == "11" && plain(0x50) == "00" && plain(0x78) == "00");
+	check("...not on a bank that skips it, another bank or in RAM", plain(0x70) == byRule
+		&& plain(MEM_16K + 0x40) == byRule && plain(0x40, MEM_RAM) == byRule);
+	conf.dbg.romlabels = 0;
+	check("...nor with ROM labels off", plain(0x40) == byRule && plain(0x50) == byRule);
+	conf.dbg.romlabels = 1;
+	comp->mem->romData[0] ^= 0xff;
+	labels_rom_scan(comp);
+	check("...nor once the ROM is another", plain(0x40) == byRule && plain(0x50) == byRule);
+	comp->mem->romData[0] ^= 0xff;
+	labels_rom_scan(comp);
+	dtRecord oper;
+	check("...only at a place in a ROM", dt_parse_line("ADR LA:0050 later fields", &oper) && (oper.type == DT_REC_OPER)
+		&& (oper.view == DBG_VIEW_ADDR) && !dt_parse_line("num :8000", &oper) && !dt_parse_line("num LA:0040-0050", &oper)
+		&& !dt_parse_line("adr START", &oper) && !dt_parse_line("adr", &oper));
 	check("a name two lists of a bank share is one cell", labels_rom_cells("SYSA.ONLYA").size() == 1);
 	// ONLYA is SYSA's in bank 0 and SYSD's in bank 1: the one paged in
 	xExpr paged = xexpr_compile("ONLYA");
