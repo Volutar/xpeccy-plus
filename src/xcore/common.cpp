@@ -86,22 +86,30 @@ bool key_same(const keyEntry* a, const keyEntry* b) {
 
 // What the hands hold down. All the keys let go of at once (the Console opened), the finger's
 // own release comes later: it is none to the machine, where a command may hold the same key
-static std::vector<keyEntry> handKeys;
+typedef struct {
+	keyEntry ent;
+	int grab;			// as it was pressed
+} handKey;
+
+static std::vector<handKey> handKeys;
 static QMutex handMx;
 
 void x_key_hand(Computer* comp, keyEntry* ent, int press, int grab) {
+	emu_lock();			// the list and the machine at once, for x_hands_keep()
+	bool known = true;
 	{
 		QMutexLocker lk(&handMx);
 		if (press) {
-			handKeys.push_back(*ent);
+			handKeys.push_back({*ent, grab});
 		} else {
 			size_t i = 0;
-			while ((i < handKeys.size()) && !key_same(&handKeys[i], ent)) i++;
-			if (i == handKeys.size()) return;
-			handKeys.erase(handKeys.begin() + i);
+			while ((i < handKeys.size()) && !key_same(&handKeys[i].ent, ent)) i++;
+			known = (i < handKeys.size());
+			if (known) handKeys.erase(handKeys.begin() + i);
 		}
 	}
-	x_key_grab(comp, ent, press, grab);
+	if (known) x_key_grab(comp, ent, press, grab);
+	emu_unlock();
 }
 
 std::atomic<unsigned> xKeysGone(0);
@@ -109,7 +117,7 @@ std::atomic<unsigned> xKeysGone(0);
 void x_kbd_release_all(Keyboard* kbd) {
 	emu_lock();
 	xKeysGone.fetch_add(1);
-	std::vector<keyEntry> keys;
+	std::vector<handKey> keys;
 	{
 		QMutexLocker lk(&handMx);
 		keys.swap(handKeys);
@@ -120,7 +128,7 @@ void x_kbd_release_all(Keyboard* kbd) {
 		// one by one first: a PC keyboard keeps its Shift flags and the codes of its keys,
 		// which the matrix below knows nothing of
 		if (hw_reads_pc_kbd(conf.zx->hw)) {
-			for (keyEntry& k : keys) x_key_grab(conf.zx, &k, 0, conf.zx->keyb->grab);
+			for (handKey& k : keys) x_key_grab(conf.zx, &k.ent, 0, conf.zx->keyb->grab);
 		}
 		kbdReleaseAll(kbd);
 	}
@@ -181,6 +189,19 @@ void x_joy_script(Computer* comp, Joystick* joy, int mask, int press) {
 int x_joy_script_only(Computer* comp, Joystick* joy) {
 	const int w = (joy == comp->joyb) ? 1 : 0;
 	return joyHeld[1][w] & ~joyHeld[0][w];
+}
+
+void x_hands_keep() {
+	std::vector<handKey> keys;
+	{
+		QMutexLocker lk(&handMx);
+		keys = handKeys;
+	}
+	np_in_keep(1);
+	for (const handKey& k : keys) np_in_key(&k.ent, 1, k.grab);
+	for (int w = 0; w < 2; w++)
+		if (joyHeld[0][w]) np_in_joy(w, joyHeld[0][w], 1);
+	np_in_keep(0);
 }
 
 // the buttons and the wheel by netplay; the directions are the window's own, it

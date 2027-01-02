@@ -3112,6 +3112,25 @@ bool np_sync_state_in(Computer* comp, int peer, const npSyncState& st) {
 
 // Host, each turn of the emulation's loop (under the lock): a pause, autostart, fast loading
 // or Fast mode holds the session while the host's machine runs alone; then a STATE to all.
+// What went into the host's slot since the last frame end, as its machine begins to run alone:
+// into the machine, as all it presses from here on. Left for the next frame end it was lost.
+// Twice: what went up in the frame it went down in comes with the second
+static void npl_hold_input(Computer* comp) {
+	if (npLocal < 0) return;
+	static npRec left = {NULL, 0, 0};
+	for (int i = 0; i < 2; i++) {
+		np_take(npLocal, &left);
+		if (!left.len) continue;
+		const unsigned char* rec[NP_SLOTS] = {NULL};
+		int len[NP_SLOTS] = {0};
+		rec[npLocal] = left.data;
+		len[npLocal] = left.len;
+		np_apply(comp, &npM, npTable, rec, len);
+		npt_feed(&npTr[npLocal], left.data, left.len);
+		npt_feed(&npTrLag[npLocal], left.data, left.len);
+	}
+}
+
 void np_sync_phase(Computer* comp) {
 	if (!npL.host || (npL.state == NPS_OFF)) return;
 	int want = conf.emu.pause ? (pause_has(PR_NETLOST) ? NPH_LOST : pause_has(PR_PAUSE) ? NPH_PAUSE : NPH_OTHER)
@@ -3147,13 +3166,14 @@ void np_sync_phase(Computer* comp) {
 			npE.liveSpec = 0;
 			x_media_spec = 0;
 			npE.wantedAt = x_media_wanted;
+			npl_hold_input(comp);
 		}
 		for (auto& it : npL.peers)
 			npl_say_hold(it.first);
 		xlog(XLG_INPUT, XLL_INFO, "netplay: the session holds (%i)", want);
 	} else {
-		// what was pressed meanwhile went in as it was; the host's slot holds nothing from
-		// before the hold (its contacts are the machine's now), as its input starts afresh
+		// what was pressed meanwhile went in as it was; the host's slot holds what its hands
+		// and its commands hold now, with no record: it is down in the machine already
 		if (npHandsOff) press_drop(comp);	// its hands reach no slot: up while they reach the machine
 		np_in_reset();
 		if (npLocal >= 0) {
@@ -3162,6 +3182,7 @@ void np_sync_phase(Computer* comp) {
 		}
 		npL.stateAll = 1;
 		npOn.store(1);
+		if (!npHandsOff) x_hands_keep();
 		press_keep(comp);
 		xlog(XLG_INPUT, XLL_INFO, "netplay: the session goes on");
 	}

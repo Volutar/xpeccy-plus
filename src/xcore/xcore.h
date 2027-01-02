@@ -459,6 +459,7 @@ void x_nxrow(Keyboard*, int row, int col, int press);	// a Next extended key on 
 void x_joy(Computer*, Joystick*, int mask, int press);
 void x_joy_script(Computer*, Joystick*, int mask, int press);	// a command's (press.cpp): a contact the hands hold stays
 int x_joy_script_only(Computer*, Joystick*);	// the contacts a command holds and the hands do not
+void x_hands_keep();		// a session goes on with what the hands hold down in the machine: into its slot
 void x_mouse_press(Computer*, int wut, int val);	// as mousePress/mouseRelease (XM_*)
 void x_mouse_release(Computer*, int wut);
 void x_mouse_move(Computer*, int dx, int dy);		// counter steps, as Mouse.xpos/ypos take them
