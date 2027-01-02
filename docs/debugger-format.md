@@ -146,13 +146,13 @@ one NAME are the variants of one ROM. A `rom` record is a definition, not a head
 anywhere in the file.
 
 `skip` lists what a variant has not: a label name, or `NAME:OFFSET` - data or a `num` or `adr`
-record that starts at that offset - or `NAME:START-END` - one that starts anywhere in that range. A patched copy of a ROM
-in a clone keeps the names of the code that did not move.
+record that starts at that offset - or `NAME:START-END` - one that starts anywhere in that
+range. A patched copy of a ROM in a clone keeps the names of the code that did not move.
 
-A ROM list (in `config/rom-labels`) uses `rom` records, labels, data, `num` and `adr` at `NAME:` places, and
-system variables at RAM places. A label's **namespace** is the part of its name before the first
-dot (`BASIC48` of `BASIC48.LD_BYTES`); a system variable of a list is there only while a ROM
-with names of its namespace is in the machine.
+A ROM list (in `config/rom-labels`) uses `rom` records, labels, data, `num` and `adr` at `NAME:`
+places, and system variables at RAM places. A label's **namespace** is the part of its name
+before the first dot (`BASIC48` of `BASIC48.LD_BYTES`); a system variable of a list is there
+only while a ROM with names of its namespace is in the machine.
 
 ### Breakpoints
 

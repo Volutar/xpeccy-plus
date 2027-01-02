@@ -361,6 +361,7 @@ void labels_rom_check(Computer* comp) {
 }
 
 static int rom_cpu_adr(int abs);
+static int rom_abs(int abs);
 
 static bool user_has(const QString& nm) {
 	return conf.curlabset && conf.curlabset->list.contains(nm);
@@ -476,11 +477,14 @@ unsigned char labels_rom_view(int abs) {
 	return (abs < romView.size()) ? (unsigned char)romView.at(abs) : DBG_VIEW_CODE;
 }
 
-// what a ROM list says of the word in the instruction at a ROM cell: DBG_VIEW_WORD
-// a number, DBG_VIEW_ADDR an address, DBG_VIEW_CODE nothing
-unsigned char labels_rom_oper(int abs) {
-	if (!conf.dbg.romlabels || !conf.zx) return DBG_VIEW_CODE;
-	return romOpers.value(abs & conf.zx->mem->romMask, DBG_VIEW_CODE);
+// Is val, the word the instruction at that cell puts into a pair, a number and not
+// the ROM name at that address? A ROM list tells for its own code; elsewhere one
+// below #0100 is: a count or a zero far more often than an address, LD BC,#0010 is
+// not PRINT_A_1
+bool labels_rom_plain(xAdr at, int val) {
+	unsigned char as = DBG_VIEW_CODE;
+	if ((at.type == MEM_ROM) && conf.dbg.romlabels) as = romOpers.value(rom_abs(at.abs), DBG_VIEW_CODE);
+	return (as == DBG_VIEW_CODE) ? (val < 0x100) : (as == DBG_VIEW_WORD);
 }
 
 // Where the CPU sees ROM cell abs now, -1 if nowhere. A page number past the
@@ -1549,7 +1553,6 @@ static int labels_read(const QString& path) {
 			case DT_REC_BRK:
 				later.append(qMakePair(num, rec));
 				break;
-			case DT_REC_OPER:		// a ROM list's
 			case DT_REC_UNKNOWN:
 				unknown++;
 				break;

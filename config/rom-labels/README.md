@@ -28,7 +28,7 @@ uses these lines of it:
 
 ```
 rom BASIC48 <MD5> [skip X...]       a 16K bank the list fits; X: a name, or where data it has
-                                    not starts (an offset, or a range of them)
+                                    not, or a num or adr, starts (an offset, or a range)
 BASIC48:0556 BASIC48.LD_BYTES       a name: the ROM's name and the offset in it, the full name
 db BASIC48:3D00 768                 data: db, dw, da (words that are addresses), dm (text),
 dc BASIC48:0095 368                 dc (text whose strings end with bit 7); the length in
@@ -64,8 +64,10 @@ of 2026-11-10); his comments, which hold the book's annotations, are not taken. 
 separate data file, read by the program at run time and not built into it, so the program
 itself stays under the MIT license. Changed for Xpeccy+ on 2026-11-10: `val` renamed
 `val_fn`, since `VAL` is one of the pseudo-variables of the Debugger's expressions; data
-ranges from his `DEFB`, `DEFS` (both shown as bytes), `DEFM` (text) and `DEFW` (addresses or,
-where he marks them, numbers) lines; the system variables left out (`sysvars-basic48.labels` has them, from the manual).
+ranges from his `DEFB`, `DEFS` (both shown as bytes), `DEFM` (text) and `DEFW` (addresses)
+lines; the system variables left out (`sysvars-basic48.labels` has them, from the manual).
+Changed on 2027-01-02: the words he marks as numbers are numbers, and the `num` and `adr` records
+are added.
 
 ## 128K, +2A/+3 - Klive IDE, MIT
 
@@ -117,7 +119,7 @@ Tunes and Paul Farrow. In `basic48-sp128-1.labels`, the names and data ranges of
 Disassembly" (13 December 2011) by Geoff Wearmouth and Paul Farrow. Used with his permission:
 "Sure, feel free. If it helps the debugger in your emulator then great!" (e-mail of
 2026-11-13). His comments are not taken. Changed for Xpeccy+ on 2026-11-13: data ranges from
-his `DEFB`, `DEFS` (bytes), `DEFW` (addresses and numbers) and `DEFM` (text) lines, a message's last
+his `DEFB`, `DEFS` (bytes), `DEFW` (addresses) and `DEFM` (text) lines, a message's last
 character (`'x'+$80`) and the (c) sign before one as part of its text; a hyphen in a ROM 1 name
 written as an underscore. A name of the 128K goes to the line of his +2 disassembly that
 matches the line of his 128K one it is on, or, for the few that match no line, where the +2
