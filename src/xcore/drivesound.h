@@ -1,7 +1,7 @@
 #pragma once
 
 // The floppy drives' sound: a pack's recordings joined by engine3's rules, free of Qt and
-// of the machine. A pack is a folder; res/drives/fdd525/pack.conf tells its keys.
+// of the machine. A pack is a folder; res/drives/fdd35/pack.conf tells its keys.
 
 #include <cstdint>
 #include <deque>
@@ -59,13 +59,15 @@ struct Chain {
 struct Seek {
 	std::vector<Pcm> mid[2], win[2], tail[2];
 	int seekTracks = 0;		// the pieces a set holds
-	int ivFrom = 0;			// steps ivFrom..chainIv samples apart chain its mids, as recorded
+	double ms = 0;			// the rate it was recorded at
+	int ivFrom = 0;			// steps ivFrom..chainIv samples apart can chain its mids
 	int chainIv = 0;
 };
 
-struct Pack : Seek {			// its first seek, which takes every rate up to its own
+struct Pack : Seek {			// its first seek, which takes its own rate and any faster
 	std::vector<Seek> more;		// seeks at other rates, each taking those next to its own
-	const Seek* seek_of(long long iv) const;	// the one for steps iv apart; null: none, each on its own
+	// the seek for steps iv apart, the nearest in rate that takes them; null: each step on its own
+	const Seek* seek_of(long long iv) const;
 	std::string name;
 	std::string author;
 	int rate = 44100;
@@ -124,9 +126,9 @@ struct HeadLayer {
 	Seg ring;			// the step before, under a new head
 	const Pcm* ringThen = nullptr;	// ...and its tail, to ring after its mid
 	int ringFade = -1;
-	int lastSet = 0, lastK = 0;	// the mid last taken: its tail follows
+	int lastSet = 0;		// the mid last taken
+	const Pcm* lastTail = nullptr;	// ...the tail to follow it
 	int lastM = -1;			// ...the piece it played
-	const Seek* lastSeek = nullptr;	// ...and the seek it is of
 	int upNext = 0;			// after a knock, the run-up's next piece; 0: none
 	bool lastPast = false;		// the last mid was past the pack or an edge piece
 	// for tests: every join's two samples (null: not kept), every mid's set and piece, and

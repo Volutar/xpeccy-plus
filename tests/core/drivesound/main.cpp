@@ -1249,10 +1249,8 @@ static void test_rates(Engine* e) {
 	const Pack& pk = e->pack();
 	if (pk.more.empty()) return;
 	section("rates");
-	// a seek's rate back from its limit, 0.2 ms over it
-	auto rate_of = [&pk](const Seek& s) {return (int)lround((s.chainIv + 1) * 1000.0 / pk.rate - 0.2);};
-	auto name = [&](const Seek* s) {
-		return s ? "the " + std::to_string(rate_of(*s)) + " ms seek" : std::string("each on its own");
+	auto name = [](const Seek* s) {
+		return s ? "the " + std::to_string(lround(s->ms)) + " ms seek" : std::string("each on its own");
 	};
 	for (const Seek& s : pk.more) {
 		unsigned long long h = 0xcbf29ce484222325ULL;
@@ -1273,7 +1271,7 @@ static void test_rates(Engine* e) {
 			name(&s).c_str(), s.seekTracks, s.ivFrom, s.chainIv, h, lo, hi, ok(whole));
 	}
 	const Seek& sk = pk.more[0];
-	double ms = rate_of(sk);
+	double ms = sk.ms;
 	// a seek one way: the first step's own head and window, this seek's pieces, the last one's tail
 	struct {int from, to;} runs[] = {{0, 79}, {79, 0}, {0, 39}, {39, 0}, {0, 83}, {83, 0}, {0, 2}, {2, 0}, {10, 13}, {50, 49}};
 	for (auto& r : runs) {
@@ -1373,6 +1371,24 @@ static void test_rates(Engine* e) {
 		if (x) refused = false;
 		delete x;
 	}
+	// seeks at near rates, the first at 12 ms and another at 13: the nearest that takes the steps
+	FileReader near = [&](const std::string& file, std::vector<unsigned char>& data) {
+		if (!read_file(file, data)) return false;
+		if (file == "pack.conf") {
+			std::string line = "\nseek.ms = 12\nseek.13.in = " + in + "\nseek.13.out = " + out + "\n";
+			data.insert(data.end(), line.begin(), line.end());
+		}
+		return true;
+	};
+	Engine* x = Engine::load(near, err);
+	bool nearest = x != nullptr;
+	const double by[][2] = {{0.02, 12}, {6, 12}, {12, 12}, {12.1, 12}, {12.6, 13}, {13, 13}, {13.1, 13}, {14, 0}};
+	for (auto& b : by) {
+		const Seek* s = x ? x->pack().seek_of((long long)(b[0] * x->pack().rate / 1000)) : nullptr;
+		if ((s ? s->ms : 0) != b[1]) nearest = false;
+	}
+	delete x;
+	printf("seeks at 12 and 13 ms: steps take the nearer: %s\n", ok(nearest));
 	printf("a rate out of range, one way only, no file, ways of two lengths, too many rates: refused: %s\n", ok(refused));
 }
 

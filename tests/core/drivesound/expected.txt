@@ -303,4 +303,5 @@ the 12 ms seek: 83 tracks, for steps 485 to 538 samples apart, hash b418dff135ba
 30 ms a step: each on its own; 79 steps heard, 0 of another seek, 0 let go: ok
 70 to 100 to 70 at 12 ms: 60 pieces, none twice in a row: ok; on a rising crossing: ok
 200 runs of seeks at mixed rates: 45241 steps, 12637 by another seek, played or let go: ok; on a rising crossing: ok
+seeks at 12 and 13 ms: steps take the nearer: ok
 a rate out of range, one way only, no file, ways of two lengths, too many rates: refused: ok
