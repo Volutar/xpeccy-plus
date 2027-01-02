@@ -46,13 +46,35 @@ function Set-Pin {
 	Set-Content $manifest $text -NoNewline
 }
 
+# A download that may fail for a moment: three tries, a little longer apart each time. A page
+# sent in place of the file is a failed try too. The file is there only when it is whole
+function Get-File {
+	param([string]$Url, [string]$To)
+	$part = "$To.part"
+	for ($try = 1; ; $try++) {
+		try {
+			Write-Host "downloading $Url"
+			Invoke-WebRequest $Url -OutFile $part -TimeoutSec 600
+			$head = [byte[]](Get-Content $part -AsByteStream -TotalCount 2)
+			$magic = if ($Url -like '*.zip') { 'PK' } else { "$([char]0x1f)$([char]0x8b)" }
+			if (-not $head -or ((-join [char[]]$head) -cne $magic)) { throw 'not the file asked for' }
+			Move-Item $part $To -Force
+			return
+		} catch {
+			if (Test-Path $part) { Remove-Item $part -Force }
+			if ($try -ge 3) { throw "$Url, tried $try times: $_" }
+			Write-Host "  failed: $_; once more in $(5 * $try) s" -ForegroundColor Yellow
+			Start-Sleep -Seconds (5 * $try)
+		}
+	}
+}
+
 function Get-Zip {
 	param([string]$Version)
 	$url = "https://github.com/libsdl-org/SDL/releases/download/release-$Version/SDL2-devel-$Version-mingw.zip"
 	$zip = Join-Path $depsDir "SDL2-devel-$Version-mingw.zip"
 	if (-not (Test-Path $zip) -or $Force) {
-		Write-Host "downloading $url"
-		Invoke-WebRequest $url -OutFile $zip -TimeoutSec 600
+		Get-File $url $zip
 	}
 	return $zip
 }
@@ -72,7 +94,7 @@ if ($Update) {
 		$zip = Get-Zip $newVer
 		# the source tarball is what the macOS build compiles (macos.yml)
 		$tgz = Join-Path $depsDir "SDL2-$newVer.tar.gz"
-		Invoke-WebRequest "https://github.com/libsdl-org/SDL/releases/download/release-$newVer/SDL2-$newVer.tar.gz" -OutFile $tgz -TimeoutSec 600
+		Get-File "https://github.com/libsdl-org/SDL/releases/download/release-$newVer/SDL2-$newVer.tar.gz" $tgz
 		Set-Pin $newVer (Get-FileHash $zip -Algorithm SHA256).Hash -SourceSha256 (Get-FileHash $tgz -Algorithm SHA256).Hash
 		Write-Host "SDL2 pin: $old -> $newVer (commit packaging\deps.json)" -ForegroundColor Yellow
 	}
@@ -91,8 +113,14 @@ function Get-SysNext {
 	$tmp = "$dir.tmp"
 	foreach ($d in @($dir, $tmp)) { if (Test-Path $d) { Remove-Item $d -Recurse -Force } }
 	Write-Host "cloning $($sn.source) $($sn.tag)"
-	& git -c core.autocrlf=false -c core.eol=lf -c advice.detachedHead=false clone --quiet --depth 1 --branch $sn.tag $sn.source $tmp
-	if ($LASTEXITCODE -ne 0) { throw 'System/Next: clone failed' }
+	for ($try = 1; ; $try++) {
+		& git -c core.autocrlf=false -c core.eol=lf -c advice.detachedHead=false clone --quiet --depth 1 --branch $sn.tag $sn.source $tmp
+		if ($LASTEXITCODE -eq 0) { break }
+		if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
+		if ($try -ge 3) { throw "System/Next: clone failed, tried $try times" }
+		Write-Host "  failed; once more in $(5 * $try) s" -ForegroundColor Yellow
+		Start-Sleep -Seconds (5 * $try)
+	}
 	$head = (& git -C $tmp rev-parse HEAD).Trim()
 	if ($head -ne $sn.commit) {
 		Remove-Item $tmp -Recurse -Force
@@ -113,8 +141,7 @@ function Get-CurlSource {
 	$tgz = Join-Path $depsDir "curl-$Version.tar.gz"
 	if (-not (Test-Path $tgz) -or $Force) {
 		$url = "https://curl.se/download/curl-$Version.tar.gz"
-		Write-Host "downloading $url"
-		Invoke-WebRequest $url -OutFile $tgz -TimeoutSec 600
+		Get-File $url $tgz
 	}
 	return $tgz
 }
