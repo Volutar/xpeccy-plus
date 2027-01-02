@@ -36,7 +36,7 @@ before that point is upstream's history and is not repeated here.
 ### Fixed
 
 - **Integer Scale with a bezel**: the picture no longer gets smaller when you make the window bigger.
-- **Hexagons with running light** behind the bezel stay smooth in slow motion.
+- **Bezel**: the light running along the hexagons stays smooth in slow motion.
 - **Gamepads**: a button held while you pause and resume no longer leaves its key pressed.
 - **Netplay**: a joystick direction the host holds over a pause or Fast Mode stays held, and a key
   pressed then no longer sticks when the Console opens.
