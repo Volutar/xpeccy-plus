@@ -765,7 +765,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 #if USE_QT_GAMEPAD
 		QGamepadManager* gpadmgr;
 #endif
-		void mapJoystick(xGamepad*, Computer*, int, int, int);
+		void mapJoystick(xGamepad*, int, int, int);
 		void mapPress(Computer*, xJoyMapEntry);
 		void mapRelease(Computer*, xJoyMapEntry);
 		void portApply();
@@ -1232,6 +1232,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 			bool met;		// mapReplayHeld()'s
 		};
 		QList<padPress> padDown;
+		int padFind(xGamepad*, const xJoyMapEntry&);
 		bool mapCounts(const xJoyMapEntry&);
 		void mapSend(xGamepad*, const xJoyMapEntry&);
 		void mapReplayHeld(xGamepad*);
