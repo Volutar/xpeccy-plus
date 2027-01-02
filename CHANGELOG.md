@@ -33,7 +33,7 @@ before that point is upstream's history and is not repeated here.
   File > Open does.
 - **`--bench`**: if a file does not open, nothing is run and the exit code is 3.
 - **Drive sound**: when a 3.5" drive's head crosses several tracks at 12 ms a track, as on the
-  +3, you now hear a recording made at that speed. *(recording by Volutar)*
+  +3, you now hear a recording made at that speed. *(recorded and cleaned up by Volutar)*
 
 ### Fixed
 
