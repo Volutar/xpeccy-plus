@@ -25,6 +25,8 @@
 // the first pack's recordings' own cases aside, and:
 //   whole     a single step from every track its recording, sample for sample, as the cue
 //             pack.conf names cuts it; from the second step on the seek's pieces
+//   rates     a seek at 12 ms plays the pieces recorded at 12 ms, sample for sample; what every
+//             other rate plays; rates mixed at random; the keys of such a seek
 //   picks     the motor switched on 30 times: the first start after each disk put in, the
 //             other starts, the loops and the ends each picked; the same seed, the same sound
 //   guards    the lines of a cue taken, the motor's lists, steps.whole read with care
@@ -516,6 +518,10 @@ static Pack cut_pack(const Pack& pk, int n) {
 			sp.win[set].resize(n);
 		}
 	}
+	for (Seek& s : sp.more) {
+		s.seekTracks = std::min(n, s.seekTracks);
+		for (int set = 0; set < 2; set++) s.mid[set].resize(s.seekTracks);
+	}
 	sp.tracks = std::min(n, pk.tracks);
 	sp.seekTracks = n;
 	return sp;
@@ -555,7 +561,7 @@ static void test_past(Engine* e) {
 			Pcm got = render_steps(h, {{10, dir}}, 1000, at);
 			int set = (dir > 0) ? DIR_IN : DIR_OUT, k = h.sidx(at, dir);
 			Pcm want = pk.head[set][k];
-			const Pcm& m = pk.whole ? pk.win[set][k] : pk.mid[set][h.pidx(at, dir)];
+			const Pcm& m = pk.whole ? pk.win[set][k] : pk.mid[set][h.pidx(at, dir, pk)];
 			want.insert(want.end(), m.begin(), m.end());
 			want.insert(want.end(), pk.tail[set][k].begin(), pk.tail[set][k].end());
 			printf("a single step %s at track %i: the last step's head and tail, %s: %s\n", (dir > 0) ? "in" : "out", at,
@@ -1210,7 +1216,7 @@ static void test_whole(Engine* e) {
 		want.insert(want.end(), pk.win[set][k0].begin(), pk.win[set][k0].end());
 		int t = r.from + dir, kl = k0;
 		while (t != r.to) {
-			int k = h.sidx(t, dir), m = h.pidx(t, dir);
+			int k = h.sidx(t, dir), m = h.pidx(t, dir, pk);
 			want.insert(want.end(), pk.mid[set][m].begin(), pk.mid[set][m].end());
 			kl = k;
 			t += dir;
@@ -1236,6 +1242,138 @@ static void test_whole(Engine* e) {
 		}
 		printf("three steps 300 ms apart: each its recorded step: %s\n", ok(each));
 	}
+}
+
+// seeks at other rates (seek.<ms>.in and .out): each step takes the one recorded at its rate
+static void test_rates(Engine* e) {
+	const Pack& pk = e->pack();
+	if (pk.more.empty()) return;
+	section("rates");
+	// a seek's rate back from its limit, 0.2 ms over it
+	auto rate_of = [&pk](const Seek& s) {return (int)lround((s.chainIv + 1) * 1000.0 / pk.rate - 0.2);};
+	auto name = [&](const Seek* s) {
+		return s ? "the " + std::to_string(rate_of(*s)) + " ms seek" : std::string("each on its own");
+	};
+	for (const Seek& s : pk.more) {
+		unsigned long long h = 0xcbf29ce484222325ULL;
+		bool whole = true;
+		size_t lo = (size_t)-1, hi = 0;
+		for (int set = 0; set < 2; set++) {
+			for (const Pcm& p : s.mid[set]) h = fnv(h, p);
+			for (int k = 0; k < pk.tracks; k++) {
+				Pcm a = s.win[set][k], b = pk.win[set][k];
+				lo = std::min(lo, a.size());
+				hi = std::max(hi, a.size());
+				a.insert(a.end(), s.tail[set][k].begin(), s.tail[set][k].end());
+				b.insert(b.end(), pk.tail[set][k].begin(), pk.tail[set][k].end());
+				if (a != b) whole = false;
+			}
+		}
+		printf("%s: %i tracks, for steps %i to %i samples apart, hash %016llx; a step's window %zu to %zu, with its tail the step as recorded: %s\n",
+			name(&s).c_str(), s.seekTracks, s.ivFrom, s.chainIv, h, lo, hi, ok(whole));
+	}
+	const Seek& sk = pk.more[0];
+	double ms = rate_of(sk);
+	// a seek one way: the first step's own head and window, this seek's pieces, the last one's tail
+	struct {int from, to;} runs[] = {{0, 79}, {79, 0}, {0, 39}, {39, 0}, {0, 83}, {83, 0}, {0, 2}, {2, 0}, {10, 13}, {50, 49}};
+	for (auto& r : runs) {
+		int dir = (r.to > r.from) ? 1 : -1, set = (dir > 0) ? DIR_IN : DIR_OUT;
+		HeadLayer h;
+		h.pk = &pk;
+		std::vector<const Seek*> seeks;
+		std::vector<std::pair<int, int>> joins;
+		h.midSeeks = &seeks;
+		h.joins = &joins;
+		std::vector<std::pair<double, int>> ev;
+		seek_steps(ev, 10, r.from, r.to, ms);
+		Pcm got = render_steps(h, ev, 1800, r.from);
+		int kl = h.sidx(r.from, dir);
+		Pcm want = pk.head[set][kl];
+		want.insert(want.end(), sk.win[set][kl].begin(), sk.win[set][kl].end());
+		for (int t = r.from + dir; t != r.to; t += dir) {
+			kl = h.sidx(t, dir);
+			const Pcm& m = sk.mid[set][h.pidx(t, dir, sk)];
+			want.insert(want.end(), m.begin(), m.end());
+		}
+		want.insert(want.end(), sk.tail[set][kl].begin(), sk.tail[set][kl].end());
+		bool one = true, rising = true;
+		if (abs(r.to - r.from) > 1)
+			for (const Seek* s : seeks) one = one && (s == &sk);
+		for (auto& j : joins) rising = rising && (j.first < 0) && (j.second >= 0);
+		printf("%i to %i at %g ms: its pieces in order after the first step's window: %s; no other seek's: %s; on a rising crossing: %s; let go %i, own head %i\n",
+			r.from, r.to, ms, ok(trimmed(got) == trimmed(want)), ok(one), ok(rising), h.stats.dropped, h.stats.separate);
+	}
+	// what each rate plays, a seek across the disk
+	for (double r : {0.02, 3.0, 6.0, 6.1, 8.0, 10.0, 11.1, 11.7, 12.0, 12.1, 12.4, 16.0, 20.0, 24.0, 30.0}) {
+		HeadLayer h;
+		h.pk = &pk;
+		std::vector<const Seek*> seeks;
+		h.midSeeks = &seeks;
+		std::vector<std::pair<double, int>> ev;
+		seek_steps(ev, 10, 0, 79, r);
+		render_steps(h, ev, 79 * r + 1500, 0);
+		const Seek* want = pk.seek_of((long long)(r * pk.rate / 1000));
+		int off = 0;
+		for (const Seek* s : seeks) off += (s != (want ? want : &pk));
+		printf("%g ms a step: %s; %zu steps heard, %i of another seek, %i let go: %s\n", r, name(want).c_str(), seeks.size(), off,
+			h.stats.dropped, ok(!off && ((r < 3) || !h.stats.dropped) && (!want || !h.stats.separate)));
+	}
+	// past its last track: its two edge pieces, turn about
+	{
+		PastRun r = past_run(pk, 70, {100, 70}, ms);
+		bool rising = true;
+		for (auto& j : r.joins) rising = rising && (j.first < 0) && (j.second >= 0);
+		printf("70 to 100 to 70 at %g ms: %zu pieces, none twice in a row: %s; on a rising crossing: %s\n", ms, r.mids.size(),
+			ok(!twice_in_a_row(r)), ok(rising));
+	}
+	// rates, turns and pauses at random: every step heard or let go, every join on a rising crossing
+	unsigned rs = 11;
+	auto rnd = [&rs](int m) {rs = rs * 1103515245u + 12345u; return (int)((rs >> 8) % (unsigned)m);};
+	const double rates[] = {6.0, 12.0, 11.7, 3.0, 20.0, 8.0, 0.02};
+	int steps = 0, heard = 0, bad = 0, other = 0;
+	for (int run = 0; run < 200; run++) {
+		HeadLayer h;
+		h.pk = &pk;
+		std::vector<std::pair<int, int>> joins;
+		std::vector<const Seek*> seeks;
+		h.joins = &joins;
+		h.midSeeks = &seeks;
+		std::vector<std::pair<double, int>> ev;
+		int from = rnd(84), at = from;
+		double t = 10;
+		for (int i = 0; i < 8; i++) {
+			t = seek_on(ev, t, at, rnd(84), rates[rnd(7)]);
+			if (!rnd(3)) t += rnd(60);
+		}
+		render_steps(h, ev, t + 1000, from);
+		steps += (int)ev.size();
+		heard += h.stats.played + h.stats.dropped;
+		for (auto& j : joins) bad += !((j.first < 0) && (j.second >= 0));
+		for (const Seek* s : seeks) other += (s != &pk);
+	}
+	printf("200 runs of seeks at mixed rates: %i steps, %i by another seek, played or let go: %s; on a rising crossing: %s\n",
+		steps, other, ok(steps == heard), ok(!bad));
+	// its keys read with care
+	std::string in = conf_value("seek.12.in"), out = conf_value("seek.12.out"), first = conf_value("seek.in");
+	bool refused = !in.empty();
+	std::string err;
+	for (const std::string& bad1 : std::vector<std::string>{"seek.0.in = " + in, "seek.101.in = " + in, "seek.20.in = " + in,
+			"seek.12.out =", "seek.12.in = nothere.flac nothere.txt", "seek.12.out = " + first,
+			"seek.1.in = " + in + "\nseek.1.out = " + out + "\nseek.2.in = " + in + "\nseek.2.out = " + out
+				+ "\nseek.3.in = " + in + "\nseek.3.out = " + out}) {
+		FileReader rd = [&](const std::string& file, std::vector<unsigned char>& data) {
+			if (!read_file(file, data)) return false;
+			if (file == "pack.conf") {
+				std::string line = "\n" + bad1 + "\n";
+				data.insert(data.end(), line.begin(), line.end());
+			}
+			return true;
+		};
+		Engine* x = Engine::load(rd, err);
+		if (x) refused = false;
+		delete x;
+	}
+	printf("a rate out of range, one way only, no file, ways of two lengths, too many rates: refused: %s\n", ok(refused));
 }
 
 // the motor's picks over a run of switch-ons, the drive's disk put in before some
@@ -1713,6 +1851,7 @@ int main(int argc, char** argv) {
 		test_pulse(x);
 		test_door(x);
 		test_whole(x);
+		test_rates(x);
 		test_picks(x);
 		test_guards2(x);
 		test_mixed(argv[1], argv[i]);

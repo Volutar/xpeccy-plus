@@ -25,6 +25,7 @@ enum {PIECE_NONE = -1, PIECE_START, PIECE_LOOP, PIECE_END};	// a motor's recordi
 enum {DSND_DRIVES = 4};
 enum {DSND_PIECES = 16};			// the most recordings in a motor's list
 enum {DSND_SECONDS = 120};			// the longest recording (a drive's are seconds)
+enum {DSND_SEEKS = 3};			// the seeks at other rates a pack may have
 enum {DSND_PACK_SECONDS = 600};		// a pack's recordings together
 enum {DSND_PACKS = 2};			// the packs an engine holds, a drive heard as one of them
 enum {DSND_GROUPS = DSND_PACKS * 2};	// a pack open and in a case: a motor and filters each
@@ -53,15 +54,23 @@ struct Chain {
 	bool parse(const std::string& spec, int rate, std::string& err);
 };
 
-struct Pack {
+// A seek recorded at one rate: a piece a track each way (the mid), as many as the steps or
+// more. win, a step's own recording in the piece's place, and the tail after either.
+struct Seek {
+	std::vector<Pcm> mid[2], win[2], tail[2];
+	int seekTracks = 0;		// the pieces a set holds
+	int ivFrom = 0;			// steps ivFrom..chainIv samples apart chain its mids, as recorded
+	int chainIv = 0;
+};
+
+struct Pack : Seek {			// its first seek, which takes every rate up to its own
+	std::vector<Seek> more;		// seeks at other rates, each taking those next to its own
+	const Seek* seek_of(long long iv) const;	// the one for steps iv apart; null: none, each on its own
 	std::string name;
 	std::string author;
 	int rate = 44100;
 	int tracks = 0;			// steps a set holds
-	int seekTracks = 0;		// the seek's pieces a set holds: as many as the steps or more
-	// one per track of each set: a step's head and tail, and the seek's piece for it (the mid);
-	// win, the step's own recording between them. mid may go on past the steps (seekTracks)
-	std::vector<Pcm> head[2], mid[2], tail[2], win[2];
+	std::vector<Pcm> head[2];	// a step's, one per track of each set
 	std::vector<int> lead[2];	// the zero samples a head starts with
 	bool whole = false;		// a step on its own played as recorded, the seek's pieces from the second on
 	int knock = 4;			// the outward seek's first pieces, its knock and run-up: only where a seek starts
@@ -72,8 +81,9 @@ struct Pack {
 	int piece_kind(const Pcm* p) const;	// PIECE_*
 	Pcm diskIn, diskOut;
 	Pcm doorOpen, doorShut;		// the door alone, the disk left in; may be empty
-	int lat = 0;			// samples from a step to its mid: the longest head fits before it
-	int chainIv = 0;		// steps this close chain their mids, as the recorded seek did
+	// samples from a step to its mid: the longest head fits before it, and the next step of a
+	// seek in more is known by then
+	int lat = 0;
 	int lagCap = 0;			// steps due further back than this are let go
 	float gain[PARTS] = {1.0f, 1.0f, 1.0f};
 	float level = 1.0f;
@@ -96,8 +106,9 @@ struct Seg {
 	}
 };
 
-// The head: a step's mid lat samples after it; one within chainIv follows the mid before
-// (the recorded seek), a later one has its own head, the step before ringing under it.
+// The head: a step's mid lat samples after it; one at a recorded seek's rate follows the mid
+// before, another has its own head, the step before ringing under it. The seek a mid is of
+// goes by the time to the next step, after the last one by the time from the step before.
 // Past the seek's last track S (outwards also back over S-3..S) a chained mid alternates two
 // edge pieces (outwards the two after the knock).
 struct HeadLayer {
@@ -115,6 +126,7 @@ struct HeadLayer {
 	int ringFade = -1;
 	int lastSet = 0, lastK = 0;	// the mid last taken: its tail follows
 	int lastM = -1;			// ...the piece it played
+	const Seek* lastSeek = nullptr;	// ...and the seek it is of
 	int upNext = 0;			// after a knock, the run-up's next piece; 0: none
 	bool lastPast = false;		// the last mid was past the pack or an edge piece
 	// for tests: every join's two samples (null: not kept), every mid's set and piece, and
@@ -122,11 +134,12 @@ struct HeadLayer {
 	std::vector<std::pair<int, int>>* joins = nullptr;
 	std::vector<std::pair<int, int>>* mids = nullptr;
 	std::vector<char>* midChained = nullptr;	// ...and whether it followed the mid before
+	std::vector<const Seek*>* midSeeks = nullptr;	// ...and its seek
 	int prevLast = 0x7fffffff;
 	struct Stats {int played = 0, dropped = 0, chained = 0, separate = 0;} stats;
 
 	int sidx(int t, int dir) const;
-	int pidx(int t, int dir) const;
+	int pidx(int t, int dir, const Seek& sk) const;
 	void step(long long t, int dir);
 	void clear();
 	void reset_edge();
@@ -136,7 +149,7 @@ private:
 	void start(const Pcm* p, int from, int kind);
 	const Pcm& front_head() const;
 	int front_lead() const;
-	int mid_idx(int t, int dir, bool chained);
+	int mid_idx(int t, int dir, const Seek& sk, bool chained);
 	void take_mid(bool chained);
 	void after_mid(long long now);
 	void maybe_head(long long now);

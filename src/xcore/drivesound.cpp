@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <map>
+#include <set>
 
 #include "dr_flac.h"
 
@@ -214,7 +215,7 @@ int Pack::piece_kind(const Pcm* p) const {
 }
 
 // the seek and its cue table: a line a piece boundary, the third number where it was found
-static bool read_seek(const FileReader& rd, const std::string& spec, Pack& pk, int set, std::string& err) {
+static bool read_seek(const FileReader& rd, const std::string& spec, int rate, Seek& sk, int set, std::string& err) {
 	std::vector<std::string> w = words(spec);
 	if (w.size() != 2) {
 		err = "seek: a recording and its cue table";
@@ -222,7 +223,7 @@ static bool read_seek(const FileReader& rd, const std::string& spec, Pack& pk, i
 	}
 	Pcm s;
 	std::vector<std::vector<long>> rows;
-	if (!read_audio(rd, w[0], pk.rate, s, err) || !read_rows(rd, w[1], rows, err)) return false;
+	if (!read_audio(rd, w[0], rate, s, err) || !read_rows(rd, w[1], rows, err)) return false;
 	std::vector<long> at;
 	for (const std::vector<long>& r : rows)
 		if (r.size() >= 3) at.push_back(r[2]);
@@ -235,9 +236,70 @@ static bool read_seek(const FileReader& rd, const std::string& spec, Pack& pk, i
 			err = w[1] + ": a piece outside " + w[0];
 			return false;
 		}
-		pk.mid[set].push_back(Pcm(s.begin() + at[k], s.begin() + at[k+1]));
+		sk.mid[set].push_back(Pcm(s.begin() + at[k], s.begin() + at[k+1]));
 	}
 	return true;
+}
+
+// pk's steps cut for a seek of len samples a step: the window up to the rising zero crossing
+// nearest to len, the tail from there on
+static void recut_steps(const Pack& pk, int len, Seek& sk) {
+	for (int set = 0; set < 2; set++) {
+		for (size_t k = 0; k < pk.win[set].size(); k++) {
+			Pcm s = pk.win[set][k];
+			s.insert(s.end(), pk.tail[set][k].begin(), pk.tail[set][k].end());
+			int cut = (int)s.size();		// no crossing: the step whole
+			for (int i = 1, best = -1; i < (int)s.size(); i++) {
+				if ((s[i - 1] >= 0) || (s[i] < 0) || ((best >= 0) && (abs(i - len) >= best))) continue;
+				best = abs(i - len);
+				cut = i;
+			}
+			sk.win[set].push_back(Pcm(s.begin(), s.begin() + cut));
+			sk.tail[set].push_back(Pcm(s.begin() + cut, s.end()));
+		}
+	}
+}
+
+// seek.<ms>.in, .out: a seek at another rate; the steps are read before it
+static bool read_more(const FileReader& rd, std::map<std::string, std::string>& kv, Pack& pk, std::string& err) {
+	std::set<long> rates;
+	for (const auto& it : kv) {
+		std::vector<std::string> w = words(it.first, '.');
+		long ms;
+		if ((w.size() != 3) || (w[0] != "seek") || !to_int(w[1], &ms)) continue;
+		if (!in(ms, 1, 100)) {
+			err = "pack.conf: " + it.first + ": a rate of 1 to 100 ms";
+			return false;
+		}
+		rates.insert(ms);
+	}
+	if (rates.size() > DSND_SEEKS) {
+		err = "pack.conf: seeks at more than " + std::to_string((int)DSND_SEEKS) + " other rates";
+		return false;
+	}
+	for (long ms : rates) {
+		const std::string key = "seek." + std::to_string(ms) + ".";
+		Seek sk;
+		for (int set = 0; set < 2; set++) {
+			if (!read_seek(rd, kv[key + ((set == DIR_IN) ? "in" : "out")], pk.rate, sk, set, err)) {
+				err = key + "in, out: " + err;
+				return false;
+			}
+		}
+		recut_steps(pk, (int)(pk.rate * ms / 1000), sk);
+		// up to its rate as the first seek is; down to where its pieces, longer than the steps
+		// are apart, still keep up with a seek across the disk
+		sk.ivFrom = (int)(pk.rate * ms * 11 / 12000);
+		sk.chainIv = (int)(pk.rate * (ms + 0.2) / 1000);
+		pk.more.push_back(std::move(sk));
+	}
+	return true;
+}
+
+const Seek* Pack::seek_of(long long iv) const {
+	for (const Seek& s : more)
+		if ((iv >= s.ivFrom) && (iv <= s.chainIv)) return &s;
+	return (iv <= chainIv) ? this : nullptr;
 }
 
 bool Pack::load(const FileReader& rd, std::string& err) {
@@ -290,7 +352,8 @@ bool Pack::load(const FileReader& rd, std::string& err) {
 	if (!err.empty()) return false;
 	packLeft = (long long)rate * DSND_PACK_SECONDS;
 	if (!read_steps(rd, sIn, *this, DIR_IN, err) || !read_steps(rd, sOut, *this, DIR_OUT, err)
-			|| !read_seek(rd, mIn, *this, DIR_IN, err) || !read_seek(rd, mOut, *this, DIR_OUT, err)
+			|| !read_seek(rd, mIn, rate, *this, DIR_IN, err) || !read_seek(rd, mOut, rate, *this, DIR_OUT, err)
+			|| !read_more(rd, kv, *this, err)
 			|| !read_list(rd, "motor.start", ms, rate, motorStart, err)
 			|| !read_list(rd, "motor.loop", ml, rate, motorLoop, err)
 			|| !read_list(rd, "motor.end", me, rate, motorEnd, err)
@@ -300,18 +363,22 @@ bool Pack::load(const FileReader& rd, std::string& err) {
 			|| (!drs.empty() && !read_audio(rd, drs, rate, doorShut, err)))
 		return false;
 	tracks = (int)head[DIR_IN].size();
-	seekTracks = (int)mid[DIR_IN].size();
 	if ((tracks < 1) || ((int)head[DIR_OUT].size() != tracks)) {
 		err = "the two sets of steps do not count the same tracks";
 		return false;
 	}
-	if ((int)mid[DIR_OUT].size() != seekTracks) {
-		err = "the two seeks do not count the same tracks";
-		return false;
-	}
-	if (seekTracks < tracks) {
-		err = "the seeks count fewer tracks than the steps";
-		return false;
+	std::vector<Seek*> seeks = {this};
+	for (Seek& s : more) seeks.push_back(&s);
+	for (Seek* s : seeks) {
+		s->seekTracks = (int)s->mid[DIR_IN].size();
+		if ((int)s->mid[DIR_OUT].size() != s->seekTracks) {
+			err = "the two seeks do not count the same tracks";
+			return false;
+		}
+		if (s->seekTracks < tracks) {
+			err = "the seeks count fewer tracks than the steps";
+			return false;
+		}
 	}
 	for (const Pcm& p : motorLoop) {
 		if (p.empty()) {
@@ -323,6 +390,7 @@ bool Pack::load(const FileReader& rd, std::string& err) {
 	for (int s = 0; s < 2; s++)
 		for (const Pcm& h : head[s])
 			lat = std::max(lat, (int)h.size());
+	for (const Seek& s : more) lat = std::max(lat, s.chainIv);
 	// a step of the recorded seek and a little: the steps of a seek at its rate never miss it
 	chainIv = (int)(rate * (seekMs + 0.2) / 1000);
 	lagCap = rate / 4;
@@ -428,14 +496,14 @@ int HeadLayer::sidx(int t, int dir) const {
 	return clamp_idx(t, dir, pk->tracks);
 }
 
-// ...and its seek's piece, clamped to the seek
-int HeadLayer::pidx(int t, int dir) const {
-	return clamp_idx(t, dir, pk->seekTracks);
+// ...and its piece of a seek, clamped to the seek
+int HeadLayer::pidx(int t, int dir, const Seek& sk) const {
+	return clamp_idx(t, dir, sk.seekTracks);
 }
 
 // the piece for a step from t; chained past the seek, an edge pair by parity
-int HeadLayer::mid_idx(int t, int dir, bool chained) {
-	int S = pk->seekTracks, s = pk->knock, p = pidx(t, dir);
+int HeadLayer::mid_idx(int t, int dir, const Seek& sk, bool chained) {
+	int S = sk.seekTracks, s = pk->knock, p = pidx(t, dir, sk);
 	bool past = (dir > 0) ? (t >= S) : (t > S);
 	bool back = (dir < 0) && (S - t < s) && lastPast;	// outwards over S-3..S, from past it
 	bool armed = edge && (S >= s + 4);			// a pack too short plays the clamped pieces
@@ -512,18 +580,23 @@ void HeadLayer::take_mid(bool chained) {
 	Step s = q.front();
 	q.pop_front();
 	frontBegun = false;
-	int k = sidx(track, s.dir), set = set_of(s.dir), m = mid_idx(track, s.dir, chained);
+	const Seek* sk = q.empty() ? nullptr : pk->seek_of(q.front().iv);
+	if (!sk) sk = pk->seek_of(s.iv);
+	if (!sk) sk = pk;
+	int k = sidx(track, s.dir), set = set_of(s.dir), m = mid_idx(track, s.dir, *sk, chained);
 	step_track(s.dir);
 	lastSet = set;
 	lastK = k;
 	lastM = m;
+	lastSeek = sk;
 	if (ring.live() && (ringFade < 0)) ringFade = RING_CUT;	// a mid cuts the ring short
 	ringThen = nullptr;
 	if (mids) mids->push_back({set, m});
 	if (midChained) midChained->push_back(chained);
-	assert((m >= 0) && (m < pk->seekTracks));
+	if (midSeeks) midSeeks->push_back(sk);
+	assert((m >= 0) && (m < sk->seekTracks));
 	// a step after its own head: its recorded window, with its head and tail the step as recorded
-	start((pk->whole && !chained) ? &pk->win[set][k] : &pk->mid[set][m], 0, MID);
+	start((pk->whole && !chained) ? &sk->win[set][k] : &sk->mid[set][m], 0, MID);
 	stats.played++;
 }
 
@@ -534,12 +607,12 @@ void HeadLayer::after_mid(long long now) {
 		q.pop_front();
 		stats.dropped++;
 	}
-	if (!q.empty() && !frontBegun && ((q.front().iv <= pk->chainIv) || (q.front().t + pk->lat <= now))) {
+	if (!q.empty() && !frontBegun && (pk->seek_of(q.front().iv) || (q.front().t + pk->lat <= now))) {
 		stats.chained++;
 		take_mid(true);
 		return;
 	}
-	start(&pk->tail[lastSet][lastK], 0, TAIL);
+	start(&lastSeek->tail[lastSet][lastK], 0, TAIL);
 }
 
 // the front step's head, when its time comes and the step before does not run into it
@@ -549,12 +622,12 @@ void HeadLayer::maybe_head(long long now) {
 	long long s = n - (long long)front_head().size();
 	if (now < s + front_lead()) return;		// its zeros are not waited through
 	if (state == HEAD) return;			// a head for the step before: chained after it
-	if ((state == MID) && ((q.front().iv <= pk->chainIv) || (now + (cur.end - cur.pos) >= n))) return;
+	if ((state == MID) && (pk->seek_of(q.front().iv) || (now + (cur.end - cur.pos) >= n))) return;
 	int skip = (int)std::min<long long>(now - s, front_lead());
 	if ((state == MID) || (state == TAIL)) {	// the step before rings on under the head
 		ring = cur;
 		ringFade = -1;
-		ringThen = (state == MID) ? &pk->tail[lastSet][lastK] : nullptr;
+		ringThen = (state == MID) ? &lastSeek->tail[lastSet][lastK] : nullptr;
 		stats.separate++;
 	}
 	frontBegun = true;
