@@ -381,6 +381,9 @@ void brkInstall(xBrkPoint*, int del);		// one point more into the maps (del: del
 extern std::vector<xBrkPoint> brk_ext;		// DeZog's points, not in the list
 void brk_clear_tmp(Computer*);
 void brk_find_all(int t, int adr, int kind, std::vector<xBrkPoint*>& out);
+// the list's points over a memory cell (MEM_*, abs) and a cpu address (-1: none), those
+// off too; pointers into the list, good until it changes
+void brk_list_at(Computer*, int memType, int abs, int cadr, std::vector<xBrkPoint*>& out);
 void brk_set_cond(xBrkPoint*, const char*);
 int brk_cond_true(xBrkPoint*, Computer*);
 int brk_check_cond(Computer*);

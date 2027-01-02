@@ -20,6 +20,21 @@
 // how much of a local label (global.local) is drawn shaded: the label of a
 // label row, the label in the command
 #define X_PrefixRole	(Qt::UserRole + 2)
+// BRK_MARK_* of a row, in the address column
+#define X_MarkRole	(Qt::UserRole + 3)
+
+// the breakpoint mark before a command's address: ROOM is the place for it, which
+// a label's or a comment's row has not
+enum {
+	BRK_MARK_FETCH = 1 << 0,
+	BRK_MARK_DATA = 1 << 1,		// read or write
+	BRK_MARK_OFF = 1 << 2,
+	BRK_MARK_COND = 1 << 3,
+	BRK_MARK_PASS = 1 << 4,		// does not stop: a counter, a screen dump
+	BRK_MARK_ROOM = 1 << 5,
+};
+#define BRK_MARK_ANY	(BRK_MARK_FETCH | BRK_MARK_DATA)
+#define BRK_MARK_WIDTH	18
 
 // memory cell type (bits 4..7)
 
@@ -46,6 +61,7 @@ typedef struct {
 	int lrom = -1;			// the label in the command is a built-in one (ROM, system variable): its address
 	QString info;			// memory argument if any
 	QString icon;			// icon path if any
+	int mark = 0;			// BRK_MARK_*, filled for the listing only
 } dasmData;
 
 class xDisasmModel : public xTableModel {
@@ -101,7 +117,11 @@ class xDisasmTable : public QTableView {
 		void updColors();
 	private:
 		bool dragging;
+		bool marking = false;		// the button went down on a mark's place
 		void blockSet(int, int);
+		int markRow(const QPoint&);
+		void toggleMark(int);
+		QString markTip(int);
 		xDisasmModel* model;
 		// one entry per undoable jump: the viewport anchor (asmadr) to
 		// restore the scroll position, and the cursor's own row address -
@@ -126,6 +146,7 @@ class xDisasmTable : public QTableView {
 		void keyPressEvent(QKeyEvent*);
 		void mousePressEvent(QMouseEvent*);
 		void mouseReleaseEvent(QMouseEvent*);
+		void mouseDoubleClickEvent(QMouseEvent*) override;
 		void mouseMoveEvent(QMouseEvent*);
 		bool viewportEvent(QEvent*) override;
 		void wheelEvent(QWheelEvent*);
@@ -134,12 +155,13 @@ class xDisasmTable : public QTableView {
 		void focusInEvent(QFocusEvent*);
 };
 
-// the label column: the global part of a local label (global.local) on its
-// own row is drawn shaded
+// the address and label column: a command's breakpoint mark before its address; the
+// global part of a local label (global.local) on its own row is drawn shaded
 
 class xDasmLabel : public xItemDelegate {
 	public:
 		xDasmLabel() : xItemDelegate(XTYPE_LABEL) {}
+		void updateEditorGeometry(QWidget*, const QStyleOptionViewItem&, const QModelIndex&) const override;
 	protected:
 		void paint(QPainter*, const QStyleOptionViewItem&, const QModelIndex&) const override;
 		void drawDisplay(QPainter*, const QStyleOptionViewItem&, const QRect&, const QString&) const override;

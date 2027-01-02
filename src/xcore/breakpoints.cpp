@@ -138,6 +138,23 @@ void brk_find_all(int t, int adr, int kind, std::vector<xBrkPoint*>& out) {
 		if (brk_takes(conf.zx, &(*it), t, adr, kind)) out.push_back(&(*it));
 }
 
+void brk_list_at(Computer* comp, int memType, int abs, int cadr, std::vector<xBrkPoint*>& out) {
+	out.clear();
+	for (xBrkPoint& brk : conf.brk.list) {
+		int start, size, adr;
+		if (!(brk.fetch || brk.read || brk.write)) continue;
+		if (!brk_map_start(comp, &brk, &start, &size)) continue;
+		if (brk.type == BRK_CPUADR) {
+			if (cadr < 0) continue;
+			adr = cadr & 0xffff;
+		} else {
+			if (brk_mem_type(brk.type) != memType) continue;
+			adr = abs % size;
+		}
+		if ((adr >= start) && (adr <= start + brk.eadr - brk.adr)) out.push_back(&brk);
+	}
+}
+
 // create breakpoint
 // type		BRK_MEMCELL	memory cell
 //		BRK_CPUADR	cpu address
