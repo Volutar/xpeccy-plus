@@ -20,6 +20,9 @@ before that point is upstream's history and is not repeated here.
   commas, as BASIC does: `poke 32768,5`.
 - **`run N`** runs N frames and pauses, so a script on the control port can play step by step, the
   same every time.
+- **Breakpoint marks in the Debugger**: a line with a breakpoint has a mark before its address.
+  Its shape says what the breakpoint is, and whether it is on and has a condition; the tip tells
+  the rest. Click there to set or clear a breakpoint.
 
 ### Changed
 
