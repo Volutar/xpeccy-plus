@@ -667,6 +667,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void initIosdMenu(QMenu*);
 
 		QTimer frm_tmr;
+		QTimer backTmr;		// to the running light's next paint between two frames (backPlan)
 		int frm_ns;
 
 		int scrCounter;
@@ -752,10 +753,12 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void drawSign(QPainter&, int);
 		int speedOsd();
 		int recOsd();
-		void drawIcons(QPainter&);
+		void signsTake();
+		void drawIcons(QPainter&, bool again = false);
 		void drawInputOsd(QPainter&);
 		void drawWatches(QPainter&);
 		void presentFrame();
+		void paintNow();
 		void lateShown();
 		void uploadFrame(bool prev = false);
 		void uploadOffPaint(bool prev = false);
@@ -1291,6 +1294,7 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		void resizeGL(int,int);
 #endif
 		void paintGLView();
+		void paintTop(QPainter&, bool again = false);
 		bool overUp();
 		void paintOver(QPainter&);
 		void updateOver();
@@ -1364,6 +1368,14 @@ class MainWin : public QWidget, protected QOpenGLFunctions {
 		bool backRainbow = false;	// ...each of a color of its own, not conf.vid.bezelLight
 		double backClock = 0;		// its seconds: on in each paint, by the time since the last one
 		QElapsedTimer backTick;		// (at most 0.1 s: hidden, no paint, so it stands)
+		long long backFrom = 0;		// when the machine's last frame was painted, paceClockNs
+		bool backOwed = false;		// backPresent asked for the paint
+		bool backRuns() const;
+		bool backWanted() const;
+		void backStep();
+		void backPlan();
+		void backPresent();
+		void paintBack();
 		double backHold = -1;		// >= 0: held at that second (control port, for shots)
 		QString backWant;		// the window and the skin it was looked for for...
 		QElapsedTimer backLook;		// ...and when: the user's file looked for again a second on
