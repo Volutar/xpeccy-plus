@@ -1668,7 +1668,11 @@ bool media_machine(Computer* comp, const QString& path, int id, int drv, int run
 bool media_next_unasked(Computer* comp, const QString& path, std::string* mac, QString* why) {
 	mac->clear();
 	QString err;
-	const QString image = arc_bare(path) ? media_candidates(comp, path, FG_ALL, 0, &err).value(0) : path;
+	QString image = path;
+	if (arc_bare(path)) {
+		const QString name = media_candidates(comp, path, FG_ALL, 0, &err).value(0);
+		image = name.isEmpty() ? name : arc_join(path, name);
+	}
 	xFileTypeInfo* inf = image.isEmpty() ? NULL : file_type_of(comp, FG_ALL, image);
 	if (!inf || ((inf->id != FL_NEX) && (inf->id != FL_SNX))) return true;
 	const QString name = arc_name(image);
